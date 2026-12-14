@@ -268,7 +268,7 @@ ouverte ──(clôture par l'enseignant)──▶ verrouillee ──(simulation
 - **Graines** : `SeedSequence(graine maîtresse)` dérivée par (période, module) ; un flux supplémentaire par bot ; une graine par résultat d'étude (période, type, marché). Les rejeux contrefactuels (M09, M11) réutilisent les mêmes flux.
 - **Empreintes** : chaque état de période est sérialisé de façon **canonique** (clés triées, flottants en représentation exacte), puis haché. Au rejeu, l'empreinte recalculée doit être identique à l'empreinte stockée. Un écart signale une non-reproductibilité, qui est un défaut bloquant.
 - **Versions** : une session enregistre les versions du moteur, du registre et du scénario. Elle est toujours rejouée avec **ses** versions. Une mise à jour du moteur ne s'applique pas à une partie en cours, sauf version corrective déclarée compatible (mêmes empreintes sur les parties de test).
-- **Rejouabilité complète** : l'export d'une session (§9) contient tout ce qu'il faut pour la rejouer sur une autre machine et obtenir les mêmes empreintes.
+- **Rejouabilité complète** : l'export d'une session (§9) contient tout ce qu'il faut pour la rejouer sur une autre machine. Avec la même version empaquetée de l'application, les empreintes sont identiques au bit près. Avec d'autres versions de bibliothèques ou un autre processeur, la comparaison se fait avec une tolérance (ADR-004, ADR-010).
 
 ## 9. Persistance, volumes, export
 
