@@ -50,6 +50,7 @@ Le modèle doit faire émerger, sans les coder directement :
 | p_{b,t} : prix conseillé de la marque | € / siège-année | décision |
 | δ_c : remise moyenne pratiquée par le canal c | % | scénario |
 | a_{s,b,t} : notoriété de b dans s (proportion) | [0,1] | M03 |
+| Act_{b,s,t} : activation (digital payant, budget commercial digital) | [0,1] | M03 |
 | cov_{b,c,t} : couverture de distribution de b dans c | [0,1] | M04 |
 | V0_{s,t} : attrait de l'option extérieure (alternatives gratuites, non-adoption) | utilité | M05 / M10 |
 | \bar z_{s,k,t}, \hat p_{s,t} : points idéaux moyens du segment (attributs, prix) | 1–7 ; € | M10 (dérive) |
@@ -122,12 +123,14 @@ Pour l'archétype i ayant acheté la marque j en t−1 (j = 0 s'il n'a rien ache
 ```
 V_{i,b | j} = − Σ_k ω_{i,k} · d_{i,b,k}  −  ω_{i,prix} · d^prix_{i,b}
               + γ_{s,b} · 1[b = j]
+              + α^act_s · Act_{b,s,t} · 1[b ≠ j]
               − θ_s · CF_{b,s}
 
 V_{i,0 | j} = V0_{s,t} + γ_{s,0} · 1[j = 0]
 ```
 
 - **Inertie** γ (Guadagni & Little 1983) : coût de changement et fidélité. Elle est modulée par le levier de fidélisation et par la **déception** (écart entre promesse et réalité, calculé par M02 en t−1) : **γ_{s,b} = γ_s · (1 + ρ · R_b) · max(0, 1 − ϑ · G_{b,t−1})**. Elle s'applique aussi au non-achat (γ_{s,0}) pour représenter l'inertie de non-adoption.
+- **Activation** (performance marketing, M03 §4.4) : bonus immédiat, sans persistance, réservé aux non-clients de b ; il convertit une demande existante sans créer de notoriété. α^act ≤ 0,3.
 - **Facteur de similarité** CF (C-logit, Cascetta et al. 1996), garde-fou contre la multiplication de marques identiques :
 
 ```
