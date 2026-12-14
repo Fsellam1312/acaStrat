@@ -9,7 +9,7 @@ Les étudiants prennent la direction marketing d'une **division d'assistants d'I
 
 ## 2. Monde
 
-- **Pays fictif** d'environ 65 millions d'habitants. Sa monnaie, l'**écu (É)**, évite toute comparaison avec les prix réels des services d'IA.
+- **Pays fictif** d'environ 65 millions d'habitants. Monnaie : l'**euro (€)** (décision Q24). Les niveaux de prix du scénario sont fictifs et cohérents entre eux ; ils ne cherchent pas à reproduire les tarifs réels.
 - Inflation de référence d'environ 2 %, croissance d'environ 3 %. Ces valeurs sont modifiables par le scénario et par les événements.
 - **5 entreprises** dans le scénario de référence (4 à 6 configurables). Les places libres sont tenues par des bots. Chaque équipe nomme son entreprise et reçoit une couleur et un logo.
 - Les entreprises démarrent avec **2 marques Dialoq** chacune, dans des positions différenciées (un mode « départ identique » existe).

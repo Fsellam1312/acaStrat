@@ -47,13 +47,14 @@ Le modèle doit faire émerger, sans les coder directement :
 |---|---|---|
 | P_{s,t} : potentiel du segment (sièges-année susceptibles d'être achetés) | sièges | M05 |
 | q_{b,k,t} : perception de l'attribut k de la marque b | échelle 1–7 | M02 |
-| p_{b,t} : prix conseillé de la marque | É / siège-année | décision |
+| p_{b,t} : prix conseillé de la marque | € / siège-année | décision |
 | δ_c : remise moyenne pratiquée par le canal c | % | scénario |
 | a_{s,b,t} : notoriété de b dans s (proportion) | [0,1] | M03 |
 | cov_{b,c,t} : couverture de distribution de b dans c | [0,1] | M04 |
 | V0_{s,t} : attrait de l'option extérieure (alternatives gratuites, non-adoption) | utilité | M05 / M10 |
-| \bar z_{s,k,t}, \hat p_{s,t} : points idéaux moyens du segment (attributs, prix) | 1–7 ; É | M10 (dérive) |
+| \bar z_{s,k,t}, \hat p_{s,t} : points idéaux moyens du segment (attributs, prix) | 1–7 ; € | M10 (dérive) |
 | R_{b,t} : intensité de l'initiative « réussite client » de b | [0,1] | décision (initiatives) |
+| G_{b,t−1} : écart de promesse (sur-revendication perçue) | ≥ 0 | M02 (t−1) |
 | H_{i,j,t-1} : répartition de l'archétype i par marque achetée en t−1 (état) | proportion | M01 (t−1) |
 | K_{b,t} : capacité de service disponible pour b | sièges | M07 |
 
@@ -126,7 +127,7 @@ V_{i,b | j} = − Σ_k ω_{i,k} · d_{i,b,k}  −  ω_{i,prix} · d^prix_{i,b}
 V_{i,0 | j} = V0_{s,t} + γ_{s,0} · 1[j = 0]
 ```
 
-- **Inertie** γ (Guadagni & Little 1983) : coût de changement et fidélité. Elle est modulée par le levier de fidélisation : **γ_{s,b} = γ_s · (1 + ρ · R_b)**. Elle s'applique aussi au non-achat (γ_{s,0}) pour représenter l'inertie de non-adoption.
+- **Inertie** γ (Guadagni & Little 1983) : coût de changement et fidélité. Elle est modulée par le levier de fidélisation et par la **déception** (écart entre promesse et réalité, calculé par M02 en t−1) : **γ_{s,b} = γ_s · (1 + ρ · R_b) · max(0, 1 − ϑ · G_{b,t−1})**. Elle s'applique aussi au non-achat (γ_{s,0}) pour représenter l'inertie de non-adoption.
 - **Facteur de similarité** CF (C-logit, Cascetta et al. 1996), garde-fou contre la multiplication de marques identiques :
 
 ```
@@ -200,7 +201,7 @@ Classes : **L** = littérature (ordre de grandeur), **S** = donnée de scénario
 | β^↑_s, β^↓_s | asymétrie prix | L (sens) / E (valeur) | β^↑/β^↓ ≈ 2 (aversion à la perte ≈ 2 : Kahneman & Tversky) ; inversé partiellement pour les segments qui lisent le prix comme un signal de qualité |
 | μ^R_s, σ^R_s | distribution des prix de réserve | S / E | médiane ≈ 1,3 à 2 fois p̂ |
 | ω_{prix} | importance du prix | E | calibrée pour l'élasticité cible (§8) |
-| γ_s, γ_{s,0}, ρ | inertie et effet du levier de fidélisation | E | γ tel qu'un concurrent nettement supérieur reprenne 50 % des clients en 2 à 3 ans |
+| γ_s, γ_{s,0}, ρ, ϑ | inertie, effet du levier de fidélisation, effet de la déception | E | γ tel qu'un concurrent nettement supérieur reprenne 50 % des clients en 2 à 3 ans |
 | θ_s, ψ, h_s | facteur de similarité | E | 2 clones = 1,2 à 1,4 fois une marque seule |
 | μ_s | échelle (niveau d'information) | S / E | segments informés > segments peu informés |
 | π_{s,c} | préférences de canal | S | habitudes d'achat |

@@ -94,6 +94,7 @@ La lecture du manuel public de Markstrat (édition 2023) et le nouveau choix d'u
 | Q20 | **Noms de marque libres** (unicité contrôlée), badge entreprise et pastille de marché affichés automatiquement. Projets R&D = « versions de modèle » nommées librement, avec un identifiant système. | Aucune reprise de la convention de Markstrat. |
 | Q22 | **Segments Codeq** : Pionniers (*hackers* ; autonomie maximale, prix secondaire), Startups tech (vitesse, rapport qualité-prix), Équipes d'entreprise (conformité, intégrations, contrôle), avec une dynamique de diffusion des premiers vers les suivants. | Noms définitifs à valider dans le GDD. |
 | Q23 | **Les 14 types d'études transposés en V1**, plus l'étude de faisabilité R&D (exacte mais lente), l'estimation R&D immédiate (biaisée) et des retours automatiques d'un « coach » masquables par l'enseignant. | Chaque étude est une procédure statistique sur un échantillon de la population simulée. |
+| Q24 | **Monnaie : l'euro.** Pays fictif d'environ 65 millions d'habitants. | Risque d'ancrage sur les prix réels des services d'IA (≈ 20 €/mois) : il faut soit des prix de scénario cohérents avec le réel, soit l'annoncer explicitement dans le manuel. À trancher lors de la calibration. |
 | Q9 | **Freemium exclu en V1.** Les alternatives gratuites sont modélisées comme une **option extérieure** dont l'attrait évolue. | Le modèle de choix doit intégrer cette option extérieure (déjà prévue par B12). |
 
 ## E. Décisions techniques tranchées par l'architecte (cohérence interne)
