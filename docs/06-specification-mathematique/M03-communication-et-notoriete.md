@@ -158,7 +158,7 @@ Effets chiffrés : paramètres d'équilibrage du registre. Chaque initiative doi
 - Plancher U_{s,b,t−1} : moyenne sur les archétypes de la fidélité H à la marque b, multipliée par l'éveil A_{s,t−1}.
 - Initiatives Éducation et Grand événement : budgets média équivalents du registre (euros de la période 0, indexés), sans effet de recherche publicitaire. Éducation : catégorie contenus, ciblée Étudiants. Grand événement : catégorie événements, ciblage au prorata de la population des segments du marché.
 - Période 0 : adstock stationnaire S = g / (1 − λ) avec les décisions de la période 0 ; notoriété = valeurs du scénario ; activation calculée.
-- La réponse de la notoriété à la pression est concave (pas de seuil) ; le critère « notoriété en S » du plan est lu comme « montée saturante puis oubli » (D20, à valider).
+- La réponse de la notoriété à la pression est concave (pas de seuil) ; le critère « notoriété en S » du plan est lu comme « montée saturante puis oubli » (D20).
 
 ## 5. Paramètres
 

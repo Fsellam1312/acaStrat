@@ -1,6 +1,6 @@
 # M04 — Distribution et force commerciale
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E4 en §4.7 (journal D22).
 > Décisions amont : journal Q8 (4 canaux), Q5 (segments mixtes) ; GDD §5 et §7 ; M01 (couverture, prix effectif) ; M03 (pression publicitaire G, activation).
 
 ## 1. Intention pédagogique
@@ -129,6 +129,17 @@ M01 utilise le prix effectif **côté client** p_b (1 − δ_c). M08 utilise le 
 ### 4.6 Validation empirique visée
 
 L'élasticité des ventes d'une marque à son effectif commercial (GC + INT), mesurée par différence finie dans le scénario de référence, doit être de l'ordre de **0,2 à 0,4** pour les marques vendues aux segments B2B (Albers, Mantrala & Sridhar 2010 : ≈ 0,31 en moyenne). C'est une cible de validation, pas un paramètre d'entrée.
+
+### 4.7 Précisions d'implémentation (D22)
+
+- **Mouvements** : recrues et départs se comptent sur l'effectif total de l'entreprise (GC + INT), la réallocation entre marques et canaux est gratuite. Une recrue coûte h fois le coût annuel moyen de l'effectif d'arrivée, un départ l fois le coût annuel moyen de l'effectif de départ. ψ est calculé par entreprise.
+- **Pression de conquête** : N_c^ref est le nombre d'entités du canal (comptes cibles, partenaires) ; β^F_c se lit comme le nombre d'entités conquises par ETP effectif et par an. En magasins d'applications, Bd^app · 1 000 / (cpe_dig · M_m) est un nombre d'expositions par habitant du marché (même convention que M03, D19), avec le cpe digital congestionné de M03. Le programme partenaires ajoute une pression Ω fixe (m03.initiatives.partenaires) au canal Intégrateurs.
+- **Dynamique de ventes** : Pull_{b,c} est la part de la marque dans les ventes du canal sur son marché en t−1 (canaux INT et APP).
+- **Compression de marge** : le terme μ^m s'applique aux canaux où le partenaire touche une marge (INT, APP), avec le prix conseillé de t−1 et de t.
+- **Conflit de canal** : segments B2B = m04.segments_b2b (PME, Grands comptes, Équipes d'entreprise).
+- **Période 0** : couverture stationnaire (point fixe de §4.2) avec les décisions de la période 0, une dynamique de ventes répartie également entre les marques du marché, ni conflit ni compression de marge, ψ = 1.
+- **Élasticité de la force de vente (§4.6)** : mesurée sur un effectif accru de 25 % et maintenu. La couverture étant un stock et les recrues à mi-productivité, l'élasticité est faible la première année et atteint la fourchette publiée après 4 périodes.
+- La règle anti-dumping (§4.5) attend le coût de service (M07, incrément E5).
 
 ## 5. Paramètres
 

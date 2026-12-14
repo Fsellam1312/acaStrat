@@ -124,8 +124,10 @@ class EtatDistribution:
 
     # marque -> canal -> ETP
     effectifs: Mapping[str, Mapping[str, int]] = champ(PRIVE)
-    # entreprise -> canal -> {"recrues": n, "departs": n}
-    mouvements: Mapping[str, Mapping[str, Mapping[str, int]]] = champ(PRIVE)
+    # entreprise -> {"recrues": n, "departs": n} (effectif total ; vide en période 0)
+    mouvements: Mapping[str, Mapping[str, int]] = champ(PRIVE)
+    # entreprise -> ψ, productivité moyenne de l'effectif (recrues à mi-productivité)
+    productivite: Mapping[str, float] = champ(PRIVE)
     # marque -> canal -> couverture [0, 1]
     couverture: Mapping[str, Mapping[str, float]] = champ(CONSOLE, default_factory=dict)
     # marque -> canal -> prix net unitaire pn = p (1 − δ_c)(1 − m_c), en euros

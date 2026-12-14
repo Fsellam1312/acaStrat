@@ -1,6 +1,6 @@
 # M01 — Population et modèle de choix
 
-> Statut : **v0.2** (2026-12-14) : terme de prix corrigé (D17), état initial précisé (D18). Fiche la plus structurante du moteur : elle transforme l'offre (produits, prix, notoriété, distribution, capacité) en demande et en ventes par marque, segment et canal.
+> Statut : **v0.3** (2026-12-14) : terme de prix corrigé (D17), état initial précisé (D18), disponibilité de la marque de l'an passé (D21). Fiche la plus structurante du moteur : elle transforme l'offre (produits, prix, notoriété, distribution, capacité) en demande et en ventes par marque, segment et canal.
 > Décisions amont : journal Q2, Q3, Q9, Q16, T1, T5, T6 (`01-journal-grilling.md`).
 
 ## 1. Intention pédagogique
@@ -74,7 +74,7 @@ Le modèle doit faire émerger, sans les coder directement :
 
 ### 4.1 Population synthétique (initialisation du scénario, une seule fois)
 
-Chaque segment est représenté par N_s archétypes (défaut **N_s = 1 000**) de poids égaux w_i = 1/N_s. Chaque archétype porte des **écarts individuels fixes**, tirés une fois pour toutes :
+Chaque segment est représenté par N_s archétypes (défaut **N_s = 1 024**, une puissance de 2 qui équilibre la séquence de Sobol) de poids égaux w_i = 1/N_s. Chaque archétype porte des **écarts individuels fixes**, tirés une fois pour toutes :
 
 - écart d'idéal sur chaque attribut : e_{i,k} ~ N(0,1) ;
 - écart d'importance sur chaque attribut et sur le prix : η_{i,k} ~ N(0,1) ;
@@ -157,6 +157,14 @@ P_{i,b | j,c} = c_{i,b,c|j} · exp(μ_s V_{i,b|j})  /  ( exp(μ_s V_{i,0|j}) + �
 - μ_s est le **paramètre d'échelle** du segment (niveau d'information). Un μ élevé correspond à un segment bien informé, qui choisit nettement la meilleure option ; un μ faible, à un segment peu informé, aux choix plus dispersés.
 - Dans le canal Direct, la couverture vaut 1 pour toute marque commercialisée.
 - Les calculs se font en log-somme-exp pour la stabilité numérique.
+- **Disponibilité de la marque achetée l'an passé (D21).** La forme d'attraction rend une option dominante presque insensible à sa couverture : un client fidèle rachèterait sa marque même absente de 60 % des points de vente. Pour l'état j = b, la disponibilité de b est donc traitée exactement : avec la probabilité cov_{b,c}, b est présente et le choix suit la formule ci-dessus (avec c_{i,b,c|b} = 1) ; sinon le client choisit parmi les autres options. En notant E_b = exp(μ_s V_{i,b|b}) · 1[p̃_b ≤ p^max_i] et R = exp(μ_s V_{i,0|b}) + Σ_{l≠b} c_{i,l,c|b} exp(μ_s V_{i,l|b}) :
+
+```
+P_{i,b|b,c} = cov_{b,c} · E_b / (R + E_b)
+P_{i,l|b,c} = c_{i,l,c|b} · exp(μ_s V_{i,l|b}) · [ cov_{b,c} / (R + E_b) + (1 − cov_{b,c}) / R ]      (l ≠ b, non-achat compris)
+```
+
+  Avec cov = 1, on retrouve la formule générale. Les autres marques restent sous la forme d'attraction (énumérer les 2^B ensembles serait trop coûteux) : l'erreur de cette forme est la plus grande pour l'option dominante, qui est ici traitée exactement.
 
 **Probabilité de l'archétype** (agrégation sur l'état et le canal) :
 
@@ -203,7 +211,7 @@ Classes : **L** = littérature (ordre de grandeur), **S** = donnée de scénario
 
 | Paramètre | Sens | Classe | Valeur indicative / plage |
 |---|---|---|---|
-| N_s | archétypes par segment | E (technique) | 1 000 (test de convergence §8) |
+| N_s | archétypes par segment | E (technique) | 1 024 (test de convergence §8) |
 | z̄_{s,k,0}, σ_{s,k} | idéal moyen et dispersion | S | σ ∈ [0,3 ; 1,2] sur l'échelle 1–7 |
 | ω̄_{s,k}, τ_s | importances et hétérogénéité | S / E | τ ∈ [0,2 ; 0,6] |
 | λ_{s,k} | asymétrie au-dessus de l'idéal | S | 1 (intérieur) ; 0,05–0,2 (monotone) |
@@ -276,7 +284,7 @@ Aucune variable de M01 en t ne modifie une entrée de M01 en t : l'état H et le
 - **Positionnement** : à budgets égaux, la part décroît avec la distance pondérée au point idéal (corrélation de rang < −0,8 sur une grille de positions).
 
 **Convergence numérique**
-- Écart de part par marque entre N = 1 000 et N = 8 000 archétypes inférieur à 0,5 point.
+- Écart de part par marque entre N = 1 024 et N = 8 192 archétypes inférieur à 0,5 point.
 
 ## 9. Visibilité
 

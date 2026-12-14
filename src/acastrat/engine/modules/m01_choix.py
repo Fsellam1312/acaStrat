@@ -151,7 +151,22 @@ def probabilites(a: Archetypes, offre: Offre, p: ParametresSegment) -> tuple[np.
     num = c * np.exp(u - m[:, :, None])[..., None]
     e0 = np.exp(u0[None, :] - m)[..., None]  # (N, J, 1)
     den = e0 + num.sum(axis=2)  # (N, J, C)
-    return num / den[:, :, None, :], np.broadcast_to(e0, den.shape) / den
+    prob = num / den[:, :, None, :]
+    prob0 = np.broadcast_to(e0, den.shape) / den
+    # Disponibilité exacte de la marque achetée l'an passé (D21) : avec la probabilité cov_{b,c}, elle est
+    # présente dans le canal ; sinon le client choisit parmi les autres options (forme d'attraction).
+    idx = np.arange(b)
+    cov = offre.couverture[None, :, :]  # (1, B, C) : marque b pour l'état j = b + 1
+    e_propre = (np.exp(u[:, idx + 1, idx] - m[:, 1:]) * accessible)[:, :, None]  # (N, B, 1)
+    reste = np.maximum(den[:, 1:, :] - e_propre * cov, np.finfo(float).tiny)  # (N, B, C)
+    avec = cov / (reste + e_propre)
+    sans = (1.0 - cov) / reste
+    prob = prob.copy()
+    prob[:, 1:] = num[:, 1:] * (avec + sans)[:, :, None, :]
+    prob[:, idx + 1, idx, :] = (e_propre * avec)
+    prob0 = prob0.copy()
+    prob0[:, 1:] = e0[:, 1:] * (avec + sans)
+    return prob, prob0
 
 
 def parts_par_canal(prob: np.ndarray, h: np.ndarray) -> np.ndarray:

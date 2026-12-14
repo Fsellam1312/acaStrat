@@ -68,7 +68,7 @@ def offre_synthetique(perceptions, prix, notoriete=None, couverture=None, c=4):
     st.floats(-5, 5),
 )
 def test_probabilites_somment_a_un(donnees, marques, v0):
-    a, _o, p = segment(donnees, "pme", n=500)
+    a, _o, p = segment(donnees, "pme", n=512)
     offre = offre_synthetique([m[:5] for m in marques], [m[5] for m in marques], [m[6] for m in marques],
                               np.array([[m[7]] * 4 for m in marques]))
     prob, prob0 = m1.probabilites(a, offre, dataclasses.replace(p, v0=v0))
@@ -125,9 +125,9 @@ def test_rationnement_et_conservation(donnees):
 
 
 def test_population_reproductible():
-    a = tirer_population(Graines(5), "dialoq", "pme", 500, 5)
-    b = tirer_population(Graines(5), "dialoq", "pme", 500, 5)
-    c = tirer_population(Graines(6), "dialoq", "pme", 500, 5)
+    a = tirer_population(Graines(5), "dialoq", "pme", 512, 5)
+    b = tirer_population(Graines(5), "dialoq", "pme", 512, 5)
+    c = tirer_population(Graines(6), "dialoq", "pme", 512, 5)
     assert np.array_equal(a.e, b.e) and not np.array_equal(a.e, c.e)
     assert abs(a.e.mean()) < 0.01 and abs(a.e.std() - 1) < 0.02
 
@@ -212,10 +212,13 @@ def test_deux_clones(donnees, registre):
     for s in ("grand_public", "independants", "pme", "grands_comptes"):
         a, _o, p = segment(donnees, s)
         x = np.clip(p.ideal + 1.0, 1, 7)
-        prix = p.prix_ideal * 1.15
-        seule = parts(a, offre_synthetique([x], [prix], [0.5]), p).sum()
+        for majoration in (1.15, 1.25, 1.35, 1.45):  # premier prix hors saturation (part seule < 10 %)
+            prix = p.prix_ideal * majoration
+            seule = parts(a, offre_synthetique([x], [prix], [0.5]), p).sum()
+            if seule < 0.1:
+                break
+        assert seule < 0.1
         clones = parts(a, offre_synthetique([x, x], [prix, prix], [0.5, 0.5]), p).sum()
-        assert seule < 0.1  # hors saturation
         assert bas <= clones / seule <= haut, (s, clones / seule)
 
 
@@ -253,8 +256,8 @@ def test_inertie_un_concurrent_superieur_reprend_les_clients(donnees, registre):
 
 def test_convergence_numerique(donnees):
     for s in ("grand_public", "grands_comptes"):
-        a1, o1, p1 = segment(donnees, s, n=1000)
-        a8, o8, p8 = segment(donnees, s, n=8000)
+        a1, o1, p1 = segment(donnees, s, n=1024)
+        a8, o8, p8 = segment(donnees, s, n=8192)
         x1, x8 = parts(a1, o1, p1), parts(a8, o8, p8)
         parts1, parts8 = x1 / x1.sum(), x8 / x8.sum()
         assert np.abs(parts1 - parts8).max() < 0.005, (s, np.abs(parts1 - parts8).max())

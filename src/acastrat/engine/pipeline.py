@@ -34,7 +34,8 @@ from .modules.m01_choix import DonneesMarche, marche_initial
 from .modules.m02_perceptions import perceptions_initiales
 from .modules.m03_communication import calculer as communication_calculee
 from .modules.m03_communication import plans_depuis_formulaires
-from .modules.m04_distribution import etat_distribution
+from .modules.m04_distribution import calculer as distribution_calculee
+from .modules.m04_distribution import couts_digitaux
 from .modules.m05_demande import ancre_v0, demande_initiale
 from .modules.m07_capacite import plafonds
 from .modules.m10_environnement import environnement_initial
@@ -76,7 +77,17 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
         {},
         notoriete_initiale={m.id: dict(m.notoriete) for m in scenario.marques},
     )
-    distribution = etat_distribution(registre, formulaires, None)
+    distribution = distribution_calculee(
+        registre,
+        formulaires,
+        portefeuille,
+        demande0.population,
+        communication.pression,
+        couts_digitaux(registre, communication, sorted(registre.monde["marches"]), env.ipc),
+        None,
+        {},
+        None,
+    )
     capacite = EtatCapacite(plafond=figer(plafonds(registre, formulaires)))
 
     marques_par_marche: dict[str, list[str]] = {}

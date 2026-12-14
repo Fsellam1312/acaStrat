@@ -1,4 +1,4 @@
-# Scénario de test (incréments E1 à E3).
+# Scénario de test (incréments E1 à E4).
 # 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
@@ -101,6 +101,19 @@ surcharges:
   m03.initiatives.education: 300000
   m03.initiatives.grand_evenement: 2000000
   m05.pub_primaire_e50: {dialoq: 4.0, codeq: 2.0}
+
+  # --- Distribution (E4) -------------------------------------------------------------------
+  # Couverture : attrition plus forte que les valeurs indicatives du registre, pour que les ventes répondent
+  # à l'effectif commercial dans la fourchette publiée (élasticité ≈ 0,2 après 4 périodes, journal D22).
+  m04.attrition: {grands_comptes: 0.35, integrateurs: 0.35, app: 0.5}
+  m04.reponse_couverture:
+    beta_etp: {grands_comptes: 70.0, integrateurs: 35.0}
+    beta_pub: {grands_comptes: 0.005, integrateurs: 0.005}
+    beta_app: 0.1
+    beta_pull: 0.3
+  m04.acceleration_marge: 2.0
+  m04.acceleration_conflit: 3.0
+  m03.initiatives.partenaires: 0.3
 
 justifications:
   m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."

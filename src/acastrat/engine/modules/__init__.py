@@ -35,7 +35,7 @@ DECLARATIONS: tuple[Declaration, ...] = (
     Declaration("M06a", 3, "Portefeuille et conformité", ("portefeuille",), ("env",), sans_effet, implemente=False),
     Declaration("M02", 4, "Perceptions", ("perceptions",), ("env", "demande", "portefeuille"), m02_perceptions.executer),
     Declaration("M03", 5, "Communication", ("communication",), ("env", "demande", "portefeuille"), m03_communication.executer),
-    Declaration("M04", 6, "Distribution", ("distribution",), ("env", "communication"), m04_distribution.executer),
+    Declaration("M04", 6, "Distribution", ("distribution",), ("env", "demande", "portefeuille", "communication"), m04_distribution.executer),
     Declaration("M07a", 7, "Capacité", ("capacite",), ("env", "portefeuille"), m07_capacite.executer_allocation),
     Declaration(
         "M01", 8, "Choix et ventes", ("marche",),

@@ -28,7 +28,7 @@ from ..etat import (
 from ..monnaie import en_centimes, en_euros, multiplier, repartir
 from ..registre import Registre
 from .contexte import Contexte, Sortie
-from .m04_distribution import CANAUX_ETP, totaux_par_entreprise
+from .m04_distribution import CANAUX_ETP, cout_mouvements, totaux_par_entreprise
 
 # Ordre des coupes (M08 §4.4). « prorata » : au prorata entre lignes ;
 # « dernier_dabord » : lignes entières, de la dernière saisie à la première.
@@ -95,16 +95,7 @@ def calculer_engagements(
         lignes.append(LigneEngagement("force_commerciale", marque, marque, cout, 0))
         lignes.append(LigneEngagement("budget_app", marque, marque, en_centimes(fc["budget_app"]), 0))
         lignes.append(LigneEngagement("budget_direct", marque, marque, en_centimes(fc["budget_direct"]), 0))
-    h = registre.valeur("m04.cout_recrutement")
-    l_ = registre.valeur("m04.cout_licenciement")
-    recrutement = 0
-    for canal in CANAUX_ETP:
-        delta = apres[canal] - effectifs_avant.get(canal, 0)
-        cout_annuel = _cout_indexe(cout_etp[canal], ipc)
-        if delta > 0:
-            recrutement += multiplier(delta * cout_annuel, h)
-        elif delta < 0:
-            recrutement += multiplier(-delta * cout_annuel, l_)
+    recrutement = cout_mouvements(registre, effectifs_avant, apres, ipc)
     lignes.append(LigneEngagement("recrutement", "division", None, recrutement, 0))
 
     couts_initiatives = registre.valeur("m03.initiatives.couts")

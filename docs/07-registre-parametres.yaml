@@ -100,7 +100,7 @@ monde:
 # M01 — Population et choix
 # -----------------------------------------------------------------------------
 m01:
-  n_archetypes:        {sym: "N_s", desc: "archétypes par segment", classe: T, valeur: 1000, bornes: [500, 8000], statut: indicatif, note: "test de convergence N = 1 000 contre N = 8 000"}
+  n_archetypes:        {sym: "N_s", desc: "archétypes par segment", classe: T, valeur: 1024, bornes: [512, 8192], statut: indicatif, note: "puissance de 2 (équilibre de la séquence de Sobol) ; test de convergence N = 1 024 contre N = 8 192"}
   sigma_ideal:         {sym: "σ_{s,k}", desc: "dispersion des idéaux individuels", classe: S, unite: "points 1–7", valeur: null, bornes: [0.3, 1.2], statut: a_calibrer}
   tau_importances:     {sym: "τ_s", desc: "hétérogénéité des importances", classe: E, valeur: null, bornes: [0.2, 0.6], statut: a_calibrer}
   lambda_interieur:    {sym: "λ", desc: "pénalité au-dessus de l'idéal, attribut à optimum intérieur", classe: S, valeur: 1.0, bornes: [0.8, 1.2], statut: indicatif}
@@ -124,7 +124,7 @@ m01:
     elasticite_prix:   {desc: "élasticité-prix propre d'une marque moyenne", plage: [-3.5, -1.5], reference: -2.62, source: "Bijmolt, van Heerde & Pieters 2005"}
     part_deux_clones:  {desc: "part de deux clones identiques en multiple de la part d'une marque seule", plage: [1.2, 1.4]}
     perte_clients_superieur: {desc: "part des clients perdus en 3 périodes face à un concurrent nettement supérieur", min: 0.5}
-    convergence:       {desc: "écart de parts entre N = 1 000 et N = 8 000", max_points: 0.5}
+    convergence:       {desc: "écart de parts entre N = 1 024 et N = 8 192", max_points: 0.5}
 
 # -----------------------------------------------------------------------------
 # M02 — Perceptions et positionnement
@@ -175,7 +175,7 @@ m03:
   act_ref:             {sym: "Act^ref", desc: "référence de la courbe d'activation", classe: E, valeur: null, statut: a_calibrer}
   initiatives:
     reussite_client:   {sym: "ρ", desc: "multiplicateur d'inertie (γ · (1 + ρ))", classe: E, valeur: 0.5, bornes: [0.2, 0.8], cout: "par siège servi", statut: indicatif}
-    partenaires:       {desc: "gain de vitesse de couverture Intégrateurs", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
+    partenaires:       {desc: "gain de vitesse de couverture Intégrateurs : pression de conquête additionnelle Ω (M04 §4.2)", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
     education:         {desc: "pression équivalente (Étudiants, contenus) + petite inertie", classe: E, unite: "€ de budget média équivalent", valeur: null, indexe: true, cout: fixe, statut: a_calibrer}
     communaute_dev:    {desc: "notoriété Pionniers/Startups + contribution à X (Codeq) en t+1", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
     certification_securite: {desc: "B ← o sur sécurité ou conformité ; Δ remis à 0", classe: S, valeur: null, cout: fixe, statut: a_calibrer}
@@ -201,11 +201,12 @@ m04:
   cout_recrutement:    {sym: "h", desc: "coût de recrutement en fraction du coût annuel", classe: E, valeur: 0.5, bornes: [0.2, 1.0], statut: indicatif, source: "Markstrat (coûts d'embauche)"}
   cout_licenciement:   {sym: "l", desc: "coût de licenciement en fraction du coût annuel", classe: E, valeur: 1.0, bornes: [0.5, 1.5], statut: indicatif}
   productivite_recrue: {sym: "ψ_new", desc: "productivité d'une recrue la première année", classe: E, valeur: 0.5, bornes: [0.3, 0.8], statut: indicatif}
-  reponse_couverture:  {sym: "β^F, β^G, β^B_APP, β^pull", desc: "réponse de la couverture aux ETP, à la pression publicitaire, au budget magasins et au pull", classe: E, valeur: null, statut: a_calibrer, note: "calés sur cibles.elasticite_force_vente"}
+  reponse_couverture:  {sym: "β^F, β^G, β^B_APP, β^pull", desc: "réponse de la couverture : {beta_etp: {grands_comptes, integrateurs} (entités conquises par ETP effectif et par an), beta_pub: {grands_comptes, integrateurs} (par unité de pression G), beta_app (par exposition par habitant), beta_pull (par point de part du canal)}", classe: E, valeur: null, statut: a_calibrer, note: "calés sur cibles.elasticite_force_vente"}
   attrition:           {sym: "δ^att_c", desc: "attrition de base de la couverture", classe: E, valeur: {grands_comptes: 0.15, integrateurs: 0.2, app: 0.5}, statut: indicatif}
   acceleration_sans_etp: {sym: "μ^F", desc: "accélérateur d'attrition sans ETP", classe: E, valeur: 2.0, bornes: [1.0, 4.0], statut: indicatif}
   acceleration_marge:  {sym: "μ^m", desc: "accélérateur d'attrition par compression des marges", classe: E, valeur: null, statut: a_calibrer}
   acceleration_conflit: {sym: "μ^conf", desc: "accélérateur d'attrition par conflit de canal", classe: E, valeur: null, statut: a_calibrer}
+  segments_b2b:        {desc: "segments professionnels pour le conflit de canal (part du direct dans les ventes B2B)", classe: S, valeur: [pme, grands_comptes, equipes_entreprise], statut: indicatif}
   seuil_conflit_direct: {sym: "s^seuil", desc: "part du direct dans les ventes B2B au-delà de laquelle naît le conflit de canal", classe: E, valeur: 0.40, bornes: [0.3, 0.6], statut: indicatif}
   visibilite_initiale_app: {sym: "cov^0_APP", desc: "visibilité minimale d'une nouvelle marque en magasins", classe: E, valeur: 0.1, bornes: [0.0, 0.2], statut: indicatif}
   cibles:

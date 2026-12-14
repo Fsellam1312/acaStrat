@@ -82,9 +82,9 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         f"Moteur acaStrat {__version__} · graine {graine} · {len(etats) - 1} période(s).",
         "",
         "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, perceptions",
-        "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), choix des clients",
-        "(couverture complète), capacité (plafond 1,2 × plan), chiffre d'affaires.",
-        "Coûts de service, distribution, R&D, études et bots arrivent avec les incréments suivants.",
+        "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), distribution",
+        "(couverture des canaux, force commerciale), choix des clients, capacité (plafond 1,2 × plan), chiffre d'affaires.",
+        "Coûts de service, R&D, études et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -105,6 +105,7 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
                 f"{euros(fin.contribution_nette[f])} | {euros(fin.budget_suivant[f])} |"
             )
         lignes += _tableau_marche(etat)
+        lignes += _tableau_canaux(etat)
         depassements = [(f, v.depassement_force_commerciale) for f, v in sorted(etat.validations.items()) if v.depassement_force_commerciale]
         if depassements:
             lignes += ["", "Dépassements dus à la force commerciale (jamais coupée) : " + ", ".join(f"{f} {euros(d)}" for f, d in depassements) + "."]
@@ -139,6 +140,30 @@ def _tableau_marche(etat: EtatPeriode) -> list[str]:
             f"| {m.id} {m.nom} | {m.entreprise} | {_sieges(prix)} € | {moyenne} | {_sieges(total.get(m.id, 0.0))} | "
             f"{part} % | {euros(ca)} | {_sieges(marche.ventes_perdues.get(m.id, 0.0))} |"
         )
+    return lignes
+
+
+NOMS_CANAUX = {"direct": "Direct", "app": "Magasins", "grands_comptes": "Grands comptes", "integrateurs": "Intégrateurs"}
+
+
+def _tableau_canaux(etat: EtatPeriode) -> list[str]:
+    """Ventes (sièges), couverture et prix net par canal : l'économie de chaque canal."""
+    marche = etat.sous_etat("marche")
+    if not marche.ventes:
+        return []
+    distribution = etat.sous_etat("distribution")
+    canaux = list(NOMS_CANAUX)
+    lignes = ["", "Ventes par canal — sièges (couverture ; prix net par siège)", "",
+              "| Marque | " + " | ".join(NOMS_CANAUX[c] for c in canaux) + " |",
+              "|---|" + "---:|" * len(canaux)]
+    for m in sorted(etat.sous_etat("portefeuille").actives(), key=lambda m: m.id):
+        cellules = []
+        for c in canaux:
+            q = sum(v.get(c, 0.0) for v in marche.ventes.get(m.id, {}).values())
+            cov = distribution.couverture.get(m.id, {}).get(c, 0.0)
+            pn = distribution.prix_nets.get(m.id, {}).get(c, 0.0)
+            cellules.append(f"{_sieges(q)} ({100 * cov:.0f} % ; {_sieges(pn)} €)")
+        lignes.append(f"| {m.id} {m.nom} | " + " | ".join(cellules) + " |")
     return lignes
 
 
