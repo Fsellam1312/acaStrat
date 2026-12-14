@@ -240,7 +240,7 @@ score d'intervalle  IS = (u − l) + (2/α)(l − y)·1[y < l] + (2/α)(y − u)
                     (Gneiting & Raftery 2007), normalisé par y
 ```
 
-- Une couverture très inférieure à 80 % signale une **excès de confiance**, biais classique de décision.
+- Une couverture très inférieure à 80 % signale un **excès de confiance**, biais classique de décision.
 - Ces indicateurs alimentent la grille d'évaluation académique (critère « pertinence des hypothèses ») et **jamais** l'indice économique.
 - Les **objectifs** chiffrés du journal (par exemple « 25 % de part sur PME en T4 ») sont affichés dans le tableau de bord, avec leur statut : atteint, en cours, manqué.
 
