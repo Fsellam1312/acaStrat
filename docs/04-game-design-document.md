@@ -108,7 +108,7 @@ Elles proviennent d'un menu ; leur liste détaillée reste à concevoir (fiche M
 | **Portefeuille** | Maintenir, modifier, lancer ou retirer chaque marque ; rôle de la marque (texte, sans effet sur le moteur) | ≤ 5 marques par marché ; nom unique |
 | **R&D** | Versions de modèle : nom, 5 attributs, intensité de calcul visée (ou « minimale »), budget ; étude de faisabilité ; estimations immédiates | ≤ 5 projets par marché et par tour ; ≤ 5 estimations par tour |
 | **Mix par marque** | Prix conseillé ; plan de capacité (sièges) ; budget média et % de recherche publicitaire ; répartition par segment (%) ; répartition par catégorie de média (%) ; objectifs perceptuels (≤ 2 dimensions) | Anti-dumping ; écrêtage des variations de prix > 30 % ; les répartitions totalisent 100 % |
-| **Force commerciale** | ETP par canal (Grands comptes, Intégrateurs) et par marque ; budget commercial digital (Magasins d'applications, Direct) | Coûts d'embauche et de licenciement sur la variation de l'effectif total |
+| **Force commerciale** | ETP par canal (Grands comptes, Intégrateurs) et par marque ; budget de mise en avant en magasins d'applications (visibilité) ; budget de performance sur le canal direct (conversion) | Coûts d'embauche et de licenciement sur la variation de l'effectif total |
 | **Capacité GPU** | Achat de capacité propre (livrée en t+1, amortie sur 3 ans) ; ordre de priorité des marques sur le parc | Capex financé par le groupe ; amortissement et charge de capital imputés |
 | **Initiatives** | Jusqu'à 3 initiatives du menu | Coûts selon l'initiative |
 | **Études** | Commande d'études pour la période | Facturées seulement si elles ont un objet |

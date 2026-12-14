@@ -34,7 +34,7 @@ Le mécanisme doit faire comprendre :
 | Part de recherche publicitaire rs_b | % de B^pub_b | [0 ; 50 %] |
 | Répartition par segment τ_{b,s} | % | somme = 100 % |
 | Répartition par catégorie de média κ_{b,c} | % | somme = 100 % ; 5 catégories (GDD §6.1) |
-| Budget commercial digital Bd_b (Magasins d'applications, Direct) | k€ | décision du formulaire Force commerciale, utilisée ici pour l'activation |
+| Budget de performance sur le canal direct Bd^dir_b | k€ | décision du formulaire Force commerciale (M04), utilisée ici pour l'activation ; le budget magasins d'applications Bd^app agit sur la visibilité (M04), pas ici |
 | Initiatives (≤ 3 par entreprise) | choix dans le menu (§4.7) | coûts propres |
 
 Budget média : M_b = (1 − rs_b) · B^pub_b. Recherche : (rs_b) · B^pub_b.
@@ -115,10 +115,10 @@ a_{s,b,t} = max( ã + (1 − ã) · ( 1 − exp( − ρ_s · Ĝ^eff_{b,s,t} ) ) 
 ### 4.4 Activation (performance marketing, effet immédiat)
 
 ```
-Act_{b,s,t} = Hill( ( Σ_c v_c · g_{b,s,c,t} + Bd_b · π^dig_{s} / (cpe_dig · M_s) ) / Act^ref ; 1 , 1 )
+Act_{b,s,t} = Hill( ( Σ_c v_c · g_{b,s,c,t} + Bd^dir_b · π_{s,DIR} / (cpe_dig · M_s) ) / Act^ref ; 1 , 1 )
 ```
 
-- v_c est le poids « conversion » de la catégorie : élevé pour le digital payant, nul pour les médias traditionnels. Le budget commercial digital agit au prorata de la préférence du segment pour les canaux Direct et Magasins d'applications (π^dig_s).
+- v_c est le poids « conversion » de la catégorie : élevé pour le digital payant, nul pour les médias traditionnels. Le budget de performance directe agit au prorata de la préférence du segment pour le canal Direct (π_{s,DIR}).
 - **Sans persistance** : aucune mémoire d'une période à l'autre.
 - M01 ajoute **α^act_s · Act_{b,s,t}** à l'utilité des **non-clients conscients** de la marque (la performance convertit une demande existante, elle ne la crée pas). α^act est borné (≈ 0,3 unité d'utilité au maximum).
 
@@ -174,7 +174,7 @@ Position : **étape 4**, après M02 (qui utilise les mêmes budgets) et avant M0
 
 Lien avec M01 : la notoriété et l'activation de la **période courante** entrent dans le choix de la période courante. La campagne de l'année agit sur les ventes de l'année, comme dans Markstrat. Ce n'est pas une boucle intra-période : M03 ne dépend d'aucune sortie de M01 en t (le plancher U vient de t−1).
 
-Coûts transmis à M08 : B^pub_b (média + recherche), coûts d'initiatives. Le budget commercial digital Bd_b est comptabilisé dans les coûts commerciaux (M04/M08) et non deux fois.
+Coûts transmis à M08 : B^pub_b (média + recherche), coûts d'initiatives. Le budget de performance directe Bd^dir_b est comptabilisé dans les coûts commerciaux (M04 → M08) et non deux fois.
 
 ## 7. Risques d'exploitation et garde-fous
 
