@@ -13,6 +13,7 @@ La conception est dans `docs/` : analyse critique, journal des décisions, GDD, 
 Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E1** (squelette du moteur) : registre, scénario, graines, état immuable, grand livre, ordre d'exécution, contrôle des décisions, coupes budgétaires, budget de la période suivante, commandes `simuler` et `rejouer` ;
 - **E2** (demande et choix sur Dialoq) : population synthétique, modèle de choix (logit à archétypes, option de non-achat, similarité, inertie), rationnement et second choix, demande de catégorie, prix de référence, chiffre d'affaires. Faits stylisés vérifiés : élasticités-prix, substitution non proportionnelle, clones, positionnement, fidélité.
+- **E3** (perceptions et communication) : apprentissage de la réalité, repositionnement publicitaire borné (part de voix, recherche publicitaire, cohérence de cible, frein de familiarité), écart de promesse, axes de la carte perceptuelle ; expositions par média et par segment, adstock, notoriété avec oubli et encombrement, activation, initiatives Éducation, Grand événement et Certification. Faits stylisés vérifiés : rendements décroissants, part de voix, habitudes médias, élasticité publicitaire, une marque mal positionnée ne gagne pas avec un gros budget.
 
 ## Démarrage rapide
 

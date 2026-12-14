@@ -29,7 +29,7 @@ class Declaration:
     nom: str
     ecrit: tuple[str, ...]
     lit: tuple[str, ...]
-    executer: Callable[["Contexte"], "Sortie"]
+    executer: Callable[[Contexte], Sortie]
     implemente: bool = True
 
     @property

@@ -167,18 +167,19 @@ m03:
   habitudes_medias:    {sym: "H_{s,c}", desc: "indice de contact segment × catégorie", classe: S, valeur: null, statut: a_calibrer, note: "profils qualitatifs : GDD §3.2 et §4.2"}
   cpe_initial:         {sym: "cpe_{c,0}", desc: "coût par millier d'expositions, par catégorie", classe: S, unite: "€ / 1 000 expositions", valeur: null, indexe: true, statut: a_calibrer}
   eta_congestion:      {sym: "η_d", desc: "congestion du digital payant", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
+  depense_digitale_ref: {sym: "D^ref", desc: "dépense digitale payante de référence de l'industrie, par marché (congestion)", classe: S, unite: "€", valeur: null, indexe: true, statut: a_calibrer}
   oubli:               {sym: "f_s", desc: "oubli annuel de la notoriété", classe: L, valeur: null, bornes: [0.25, 0.4], statut: a_calibrer}
   rho_sensibilite:     {sym: "ρ_s", desc: "sensibilité de la notoriété à la pression publicitaire, par segment", classe: S, valeur: null, statut: a_calibrer}
-  encombrement:        {sym: "ξ, Ĝ^ref", desc: "encombrement (part de voix)", classe: E, valeur: null, statut: a_calibrer}
+  encombrement:        {sym: "ξ, Ĝ^ref", desc: "encombrement (part de voix) : {xi: ξ, g_ref: Ĝ^ref}", classe: E, valeur: null, statut: a_calibrer}
   nu_spontanee:        {sym: "ν", desc: "notoriété spontanée = assistée^ν", classe: E, valeur: 1.8, bornes: [1.3, 2.5], statut: indicatif}
   act_ref:             {sym: "Act^ref", desc: "référence de la courbe d'activation", classe: E, valeur: null, statut: a_calibrer}
   initiatives:
     reussite_client:   {sym: "ρ", desc: "multiplicateur d'inertie (γ · (1 + ρ))", classe: E, valeur: 0.5, bornes: [0.2, 0.8], cout: "par siège servi", statut: indicatif}
     partenaires:       {desc: "gain de vitesse de couverture Intégrateurs", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
-    education:         {desc: "pression équivalente (Étudiants, contenus) + petite inertie", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
+    education:         {desc: "pression équivalente (Étudiants, contenus) + petite inertie", classe: E, unite: "€ de budget média équivalent", valeur: null, indexe: true, cout: fixe, statut: a_calibrer}
     communaute_dev:    {desc: "notoriété Pionniers/Startups + contribution à X (Codeq) en t+1", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
     certification_securite: {desc: "B ← o sur sécurité ou conformité ; Δ remis à 0", classe: S, valeur: null, cout: fixe, statut: a_calibrer}
-    grand_evenement:   {desc: "pression notoriété sur tout le marché, avec débordement", classe: E, valeur: null, cout: "fixe, élevé", statut: a_calibrer}
+    grand_evenement:   {desc: "pression notoriété sur tout le marché, avec débordement", classe: E, unite: "€ de budget média équivalent (catégorie événements)", valeur: null, indexe: true, cout: "fixe, élevé", statut: a_calibrer}
     offre_essai:       {desc: "activation renforcée l'année du lancement ou de la modification", classe: E, valeur: null, cout: "par nouveau client", statut: a_calibrer}
     couts:             {desc: "coûts de scénario des initiatives", classe: S, valeur: null, indexe: true, statut: a_calibrer}
   cibles:

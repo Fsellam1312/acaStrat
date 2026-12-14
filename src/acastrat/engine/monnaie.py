@@ -7,9 +7,9 @@ conversion arrondit au centime le plus proche (arrondi bancaire, au pair).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import ROUND_HALF_EVEN, Decimal
 from numbers import Real
-from typing import Sequence
 
 
 def _decimal(valeur: Real | str) -> Decimal:

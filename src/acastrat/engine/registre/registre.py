@@ -183,12 +183,12 @@ class Registre:
         )
 
     @classmethod
-    def charger(cls, chemin: str | Path | None = None) -> "Registre":
+    def charger(cls, chemin: str | Path | None = None) -> Registre:
         chemin = Path(chemin) if chemin else chemin_registre_par_defaut()
         return cls.depuis_texte(chemin.read_text(encoding="utf-8"))
 
     @classmethod
-    def depuis_texte(cls, texte: str) -> "Registre":
+    def depuis_texte(cls, texte: str) -> Registre:
         """Registre à partir du texte YAML (utilisé aussi pour rejouer une partie depuis son manifeste)."""
         try:
             brut = yaml.safe_load(texte)
@@ -255,7 +255,7 @@ class Registre:
     # -- surcharges ------------------------------------------------------------
     def avec_surcharges(
         self, surcharges: Mapping[str, Any], justifications: Mapping[str, str] | None = None
-    ) -> "Registre":
+    ) -> Registre:
         justifications = justifications or {}
         nouveaux = dict(self._parametres)
         for cle in sorted(surcharges):

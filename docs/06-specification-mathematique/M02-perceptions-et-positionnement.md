@@ -1,6 +1,6 @@
 # M02 — Perceptions et positionnement
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E3 en §4.8 (journal D19).
 > Décisions amont : journal Q6a, Q6b, Q16, T5, T6 ; GDD §3–§4 et §7 (objectifs perceptuels).
 
 ## 1. Intention pédagogique
@@ -152,6 +152,15 @@ La carte « MDS » de l'étude (M09) est obtenue par un vrai MDS non métrique s
 | Codeq | **Maîtrise** | conformité (++), intégrations (+) |
 
 Les saturations exactes sont des paramètres de scénario ; l'étude MDS en publie une estimation (tableau d'influence des caractéristiques sur les axes, comme dans Markstrat).
+
+### 4.8 Précisions d'implémentation (D19)
+
+- ā (frein de familiarité) et ω̄_{m,k} (écart de promesse) sont des moyennes sur les segments du marché, pondérées par leur population M_{s,t}.
+- L'indicatrice de campagne de §4.2 vaut 1 pour les attributs visés (directement, ou par une saturation non nulle de l'axe visé).
+- Objectif sur un axe : ‖L_{a,·}‖² ne compte que les attributs ; la cible et la position de l'axe sont lues sur la carte (−10 à +10).
+- Cohérence d'une cible d'axe : écart à la position de l'idéal du segment sur cet axe, ramené à l'échelle 1–7 (facteur 6/20).
+- Axes : Ax_{b,a} = clip( Σ_k L_{a,k}(q_{b,k} − 4) + L_{a,prix} · ln(p_b / p_ref,m) , −10, 10 ), avec p_ref,m la moyenne géométrique des prix idéaux des segments du marché, pondérée par la population.
+- Période 0 : B = o, Δ = 0 (q = o) ; G = 0.
 
 ## 5. Paramètres
 

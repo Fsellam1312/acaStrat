@@ -21,7 +21,6 @@ from .erreurs import ErreurPipeline
 from .etat import (
     DecisionsAppliquees,
     EtatCapacite,
-    EtatCommunication,
     EtatFinance,
     EtatPeriode,
     EtatPortefeuille,
@@ -32,7 +31,9 @@ from .graines import Graines
 from .modules import DECLARATIONS, Contexte, Declaration
 from .modules.communs import marche_du_segment, par_segment
 from .modules.m01_choix import DonneesMarche, marche_initial
-from .modules.m02_perceptions import perceptions_depuis_portefeuille
+from .modules.m02_perceptions import perceptions_initiales
+from .modules.m03_communication import calculer as communication_calculee
+from .modules.m03_communication import plans_depuis_formulaires
 from .modules.m04_distribution import etat_distribution
 from .modules.m05_demande import ancre_v0, demande_initiale
 from .modules.m07_capacite import plafonds
@@ -62,15 +63,21 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
     ids = scenario.ids_entreprises()
 
     env = environnement_initial(registre)
-    perceptions = perceptions_depuis_portefeuille(registre, portefeuille)
-    communication = EtatCommunication(
-        notoriete=figer({m.id: dict(m.notoriete) for m in scenario.marques}),
-        activation=figer({}),
-        media_effectif=figer({m.id: 0 for m in scenario.marques}),
+    demande0 = demande_initiale(registre, env)
+    prix = {b: mix["prix"] for f in formulaires.values() for b, mix in f["mix"].items()}
+    perceptions = perceptions_initiales(registre, portefeuille, env, demande0.population, prix)
+    communication = communication_calculee(
+        registre,
+        portefeuille,
+        plans_depuis_formulaires(registre, list(formulaires.values()), portefeuille, demande0.population, env.ipc),
+        demande0.population,
+        env.ipc,
+        None,
+        {},
+        notoriete_initiale={m.id: dict(m.notoriete) for m in scenario.marques},
     )
     distribution = etat_distribution(registre, formulaires, None)
     capacite = EtatCapacite(plafond=figer(plafonds(registre, formulaires)))
-    demande0 = demande_initiale(registre, env)
 
     marques_par_marche: dict[str, list[str]] = {}
     for m in sorted(marques, key=lambda m: m.id):
@@ -83,7 +90,7 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
         potentiel=demande0.potentiel,
         marques_par_marche=marques_par_marche,
         perceptions=perceptions.perceptions,
-        prix={b: mix["prix"] for f in formulaires.values() for b, mix in f["mix"].items()},
+        prix=prix,
         notoriete=communication.notoriete,
         activation=communication.activation,
         couverture=distribution.couverture,

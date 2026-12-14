@@ -81,9 +81,10 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         "",
         f"Moteur acaStrat {__version__} · graine {graine} · {len(etats) - 1} période(s).",
         "",
-        "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, choix des clients",
-        "(perceptions = caractéristiques, notoriété constante, couverture complète), capacité (plafond 1,2 × plan), chiffre d'affaires.",
-        "Coûts de service, communication, distribution, R&D, études et bots arrivent avec les incréments suivants.",
+        "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, perceptions",
+        "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), choix des clients",
+        "(couverture complète), capacité (plafond 1,2 × plan), chiffre d'affaires.",
+        "Coûts de service, distribution, R&D, études et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -122,15 +123,20 @@ def _tableau_marche(etat: EtatPeriode) -> list[str]:
     portefeuille = etat.sous_etat("portefeuille")
     comptes = etat.sous_etat("finance").comptes
     total = {b: sum(sum(c.values()) for c in segs.values()) for b, segs in marche.ventes.items()}
-    lignes = ["", "| Marque | Entreprise | Prix | Ventes (sièges) | Part en volume | Chiffre d'affaires | Ventes perdues |",
-              "|---|---|---:|---:|---:|---:|---:|"]
+    notoriete = etat.sous_etat("communication").notoriete
+    population = etat.sous_etat("demande").population
+    lignes = ["", "| Marque | Entreprise | Prix | Notoriété | Ventes (sièges) | Part en volume | Chiffre d'affaires | Ventes perdues |",
+              "|---|---|---:|---:|---:|---:|---:|---:|"]
     for m in sorted(portefeuille.actives(), key=lambda m: m.id):
         par_marche = sum(v for b, v in total.items() if any(x.id == b and x.marche == m.marche for x in portefeuille.marques))
         prix = etat.decisions_appliquees[m.entreprise].formulaires["mix"][m.id]["prix"]
         ca = comptes[m.entreprise].par_marque[m.id]["chiffre_affaires"] if m.entreprise in comptes else 0
         part = f"{100 * total.get(m.id, 0.0) / par_marche if par_marche else 0:.1f}".replace(".", ",")
+        a = notoriete.get(m.id, {})
+        poids = sum(population[s] for s in a)
+        moyenne = f"{100 * sum(population[s] * v for s, v in a.items()) / poids if poids else 0:.0f} %"
         lignes.append(
-            f"| {m.id} {m.nom} | {m.entreprise} | {_sieges(prix)} € | {_sieges(total.get(m.id, 0.0))} | "
+            f"| {m.id} {m.nom} | {m.entreprise} | {_sieges(prix)} € | {moyenne} | {_sieges(total.get(m.id, 0.0))} | "
             f"{part} % | {euros(ca)} | {_sieges(marche.ventes_perdues.get(m.id, 0.0))} |"
         )
     return lignes

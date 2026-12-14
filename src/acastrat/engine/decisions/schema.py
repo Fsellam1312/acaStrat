@@ -57,6 +57,26 @@ def _repartition(d: Any, autorisees: list[str], chemin: str, obligatoire: bool) 
     return sortie
 
 
+def _objectifs(brut: Any, marche: Mapping[str, Any], max_dims: int, chemin: str) -> list[dict[str, Any]]:
+    """Objectifs perceptuels : au plus `max_dims` dimensions distinctes, attribut (cible 1–7) ou axe de la carte (−10 à +10)."""
+    if not isinstance(brut, list) or len(brut) > max_dims:
+        raise ErreurDecision(chemin, f"au plus {max_dims} dimensions")
+    attributs, axes = set(marche["attributs"]), set(marche["axes_carte"])
+    sortie, vues = [], set()
+    for i, o in enumerate(brut):
+        c = f"{chemin}[{i}]"
+        o = _cles(o, {"dimension", "cible"}, c)
+        dim = o.get("dimension")
+        if dim not in attributs | axes:
+            raise ErreurDecision(f"{c}.dimension", f"dimension inconnue : {dim!r} (attributs : {', '.join(sorted(attributs))} ; axes : {', '.join(sorted(axes))})")
+        if dim in vues:
+            raise ErreurDecision(f"{c}.dimension", "dimension visée deux fois")
+        vues.add(dim)
+        bas, haut = (1.0, 7.0) if dim in attributs else (-10.0, 10.0)
+        sortie.append({"dimension": dim, "cible": float(_nombre(o.get("cible"), f"{c}.cible", bas, haut))})
+    return sortie
+
+
 def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping[str, str], registre: Registre) -> dict[str, Any]:
     """Normalise le jeu de décisions de `entreprise`.
 
@@ -82,9 +102,7 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
         pub = _cles(d.get("pub", {}), {"budget", "part_recherche", "segments", "medias"}, f"{chemin}.pub")
         budget = float(_nombre(pub.get("budget", 0.0), f"{chemin}.pub.budget"))
         segments_marche = list(monde["marches"][marques[m]]["segments"])
-        objectifs = d.get("objectifs_perceptuels", [])
-        if not isinstance(objectifs, list) or len(objectifs) > max_dims:
-            raise ErreurDecision(f"{chemin}.objectifs_perceptuels", f"au plus {max_dims} dimensions")
+        objectifs = _objectifs(d.get("objectifs_perceptuels", []), monde["marches"][marques[m]], max_dims, f"{chemin}.objectifs_perceptuels")
         mix[m] = {
             "prix": float(_nombre(d.get("prix"), f"{chemin}.prix", 0.01)),
             "plan_capacite": int(_nombre(d.get("plan_capacite", 0), f"{chemin}.plan_capacite", 0, entier=True)),
@@ -94,7 +112,7 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
                 "segments": _repartition(pub.get("segments"), segments_marche, f"{chemin}.pub.segments", budget > 0),
                 "medias": _repartition(pub.get("medias"), categories_media, f"{chemin}.pub.medias", budget > 0),
             },
-            "objectifs_perceptuels": [dict(o) for o in objectifs],
+            "objectifs_perceptuels": objectifs,
         }
 
     # -- force commerciale -----------------------------------------------------------

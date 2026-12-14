@@ -96,20 +96,26 @@ class EtatPortefeuille:
 
 @dataclasses.dataclass(frozen=True)
 class EtatPerceptions:
-    """M02. Perceptions des marques sur l'échelle 1–7."""
+    """M02. Perceptions des marques sur l'échelle 1–7 et positions sur les axes de la carte."""
 
     ancres: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> o = f_k(x)
-    perceptions: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> q
+    base: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> B
+    decalage: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> Δ
+    perceptions: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> q = clip(B + Δ)
     ecart_promesse: Mapping[str, float] = champ(CONSOLE)  # marque -> G
+    axes: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> axe -> Ax (−10 à +10)
 
 
 @dataclasses.dataclass(frozen=True)
 class EtatCommunication:
-    """M03. Notoriété et activation (la réponse à la publicité arrive avec l'incrément E3)."""
+    """M03. Actifs médiatiques, notoriété, activation."""
 
     notoriete: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> segment -> a
     activation: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> segment -> Act
+    adstock: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(CONSOLE)  # marque -> segment -> catégorie -> S
+    pression: Mapping[str, float] = champ(CONSOLE)  # marque -> G_b (vers M04)
     media_effectif: Mapping[str, int] = champ(CONSOLE)  # marque -> M^eff (centimes)
+    depense_digitale: Mapping[str, float] = champ(CONSOLE)  # marché -> dépense de l'industrie en digital payant (€)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -180,6 +186,7 @@ SOUS_ETATS_CLASSES = (
 __all__ = [
     "CONSOLE",
     "PROPRIETAIRES",
+    "SOUS_ETATS_CLASSES",
     "CompteResultat",
     "EtatCapacite",
     "EtatCommunication",
@@ -192,6 +199,5 @@ __all__ = [
     "EtatPortefeuille",
     "FideliteSegment",
     "Marque",
-    "SOUS_ETATS_CLASSES",
     "figer",
 ]

@@ -1,6 +1,6 @@
 # M03 — Communication, notoriété et initiatives
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E3 en §4.8 (journal D19 et D20).
 > Décisions amont : journal Q13/Q14 (digital au niveau de Markstrat Digital), T6 ; GDD §6 ; objectifs pédagogiques §7.1 (levier de fidélisation) ; M01 (notoriété, inertie, activation) ; M02 (même budget publicitaire, effet sur le contenu perçu) ; M05 (demande primaire).
 
 ## 1. Intention pédagogique
@@ -150,6 +150,15 @@ Chaque initiative vise une marque, dure une période et a un coût de scénario 
 | **Offre d'essai au lancement** | Les deux | par nouveau client | Activation renforcée pour une marque lancée ou modifiée dans la période | M01 | Seulement l'année du lancement ou de la modification |
 
 Effets chiffrés : paramètres d'équilibrage du registre. Chaque initiative doit avoir un **retour positif dans au moins un contexte réaliste et négatif dans au moins un autre** (critère d'équilibrage : aucune initiative n'est toujours bonne).
+
+### 4.8 Précisions d'implémentation (D19, D20)
+
+- cpe est un coût par **millier** d'expositions : e_{b,s,c,t} = M_b · κ_{b,c} · τ'_{b,s,c} · H_{s,c} · ε^R_b · 1 000 / cpe_{c,t}. Même convention pour le budget de performance directe dans l'activation. cpe_{c,t} = cpe_{c,0} × IPC_t.
+- D^ref est fixé par marché (m03.depense_digitale_ref) ; D_{t−1} comprend les budgets média en digital payant et les budgets de performance directe.
+- Plancher U_{s,b,t−1} : moyenne sur les archétypes de la fidélité H à la marque b, multipliée par l'éveil A_{s,t−1}.
+- Initiatives Éducation et Grand événement : budgets média équivalents du registre (euros de la période 0, indexés), sans effet de recherche publicitaire. Éducation : catégorie contenus, ciblée Étudiants. Grand événement : catégorie événements, ciblage au prorata de la population des segments du marché.
+- Période 0 : adstock stationnaire S = g / (1 − λ) avec les décisions de la période 0 ; notoriété = valeurs du scénario ; activation calculée.
+- La réponse de la notoriété à la pression est concave (pas de seuil) ; le critère « notoriété en S » du plan est lu comme « montée saturante puis oubli » (D20, à valider).
 
 ## 5. Paramètres
 

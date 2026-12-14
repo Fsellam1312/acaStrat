@@ -1,4 +1,4 @@
-# Scénario de test (incréments E1 et E2).
+# Scénario de test (incréments E1 à E3).
 # 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
@@ -20,7 +20,7 @@ surcharges:
     communaute_dev: {fixe: 300000}
     certification_securite: {fixe: 400000}
     grand_evenement: {fixe: 1500000}
-    offre_essai: {fixe: 150000}   # coût par nouveau client : incrément E3
+    offre_essai: {fixe: 150000}   # coût par nouveau client : incrément E6
   m09.prix_etudes: {E1: 60000, E2: 40000, E3: 50000, E4: 30000, E5: 70000, E6: 80000, E7: 90000,
                     E8: 25000, E9: 25000, E10: 35000, E11: 20000, E12: 120000, E13: 120000, E14: 45000}
 
@@ -68,7 +68,42 @@ surcharges:
   m01.psi_similarite: 1.0
   m01.h_similarite: 1.0
 
+  # --- Perceptions (E3) -----------------------------------------------------------------
+  m02.h_c_coherence: 1.5
+  m02.saturations_axes:
+    dialoq:
+      accessibilite: {prix: -4.0, ton: 1.0}
+      puissance:     {raisonnement: 1.5, memoire: 1.0}
+      confiance:     {securite: 1.5, prudence: 1.0}
+    codeq:
+      accessibilite: {prix: -4.0, vitesse: 1.0}
+      autonomie:     {autonomie: 1.5, precision: 1.0}
+      maitrise:      {conformite: 1.5, integrations: 1.0}
+  m01.theta_deception: 0.5
+  m01.alpha_activation: 0.2
+
+  # --- Communication (E3) ----------------------------------------------------------------
+  m03.medias.evenements:   {adstock: 0.0, debordement: 0.2, poids_marque: 1.0, poids_conversion: 0.3}
+  m03.medias.contenus:     {adstock: 0.6, debordement: 0.3, poids_marque: 0.6, poids_conversion: 0.4}
+  m03.medias.rp_influence: {adstock: 0.4, debordement: 0.4, poids_marque: 0.9, poids_conversion: 0.1}
+  m03.habitudes_medias:   # indice de contact segment × catégorie (GDD §3.2)
+    grand_public: {traditionnels: 1.2, evenements: 0.2, digital_payant: 1.0, contenus: 0.5, rp_influence: 0.9}
+    etudiants:    {traditionnels: 0.4, evenements: 0.3, digital_payant: 1.2, contenus: 1.1, rp_influence: 1.0}
+    independants: {traditionnels: 0.5, evenements: 0.8, digital_payant: 1.0, contenus: 1.2, rp_influence: 0.6}
+    pme:          {traditionnels: 0.5, evenements: 1.2, digital_payant: 0.8, contenus: 1.0, rp_influence: 0.5}
+    grands_comptes: {traditionnels: 0.6, evenements: 1.4, digital_payant: 0.4, contenus: 0.6, rp_influence: 1.2}
+  m03.cpe_initial: {traditionnels: 12, evenements: 25, digital_payant: 8, contenus: 15, rp_influence: 20}
+  m03.depense_digitale_ref: {dialoq: 9000000, codeq: 2000000}
+  m03.oubli: {grand_public: 0.35, etudiants: 0.4, independants: 0.3, pme: 0.3, grands_comptes: 0.25}
+  m03.rho_sensibilite: 0.016
+  m03.encombrement: {xi: 1.0, g_ref: 100.0}
+  m03.act_ref: 40.0
+  m03.initiatives.education: 300000
+  m03.initiatives.grand_evenement: 2000000
+  m05.pub_primaire_e50: {dialoq: 4.0, codeq: 2.0}
+
 justifications:
+  m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."
   m05.elasticite_conjoncture: "Scénario de test : élasticités dans la plage du registre, plus fortes pour les segments entreprises."
 
 entreprises:
