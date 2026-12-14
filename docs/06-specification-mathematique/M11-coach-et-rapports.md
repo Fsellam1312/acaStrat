@@ -153,7 +153,7 @@ Les valeurs sont arrondies à 0,1 point de part et à 1 % des ventes de t−1.
 
 **Visibilité de la décomposition (choix de conception)** :
 - Les **4 barres agrégées** (H, D, C, E) sont des champs **déclarés exacts** dans la vue de l'équipe. Elles ne portent que sur ses propres marques et ne révèlent aucune décision concurrente individuelle : les concurrents forment un seul bloc.
-- Le **détail par levier** est réservé par défaut à la **console enseignant**. Il équivaudrait à une expérimentation causale gratuite, alors que les expérimentations E12 et E13 sont payantes et donnent des effets **marginaux** et **prospectifs** (M09). Il peut être ouvert aux équipes dans le profil Bachelor, comme aide à l'apprentissage.
+- Le **détail par levier** est réservé par défaut à la **console enseignant**. Il équivaudrait à une expérimentation causale gratuite, alors que les expérimentations E12 et E13 sont payantes et donnent des effets **marginaux** et **prospectifs** (M09). Il est **révélé à toutes les équipes à la fin de la partie**, pour le débriefing : chacune confronte ce qu'elle croyait de l'effet de ses leviers à leur effet réel. Il peut aussi être ouvert pendant la partie dans le profil Bachelor, comme aide à l'apprentissage.
 - Le détail **par concurrent** n'est jamais montré aux équipes. La console le propose au débriefing.
 
 **Coût de calcul** :
@@ -298,7 +298,7 @@ La console montre, pour toutes les équipes :
 | Paramètre | Sens | Classe | Valeur indicative |
 |---|---|---|---|
 | Arrondis de la décomposition | précision affichée | E | 0,1 point ; 1 % |
-| Visibilité du détail par levier | par profil | S | console seule (Bachelor : ouvert) |
+| Visibilité du détail par levier | par profil | S | console pendant la partie, équipes en fin de partie (Bachelor : ouvert) |
 | Seuils des règles du coach | 10 % ; 30 % ; 2 périodes… | E | §4.4 |
 | Nombre maximal de messages du coach | — | E | 5 |
 | Activation du coach | par profil | S | 03 §5 |
@@ -344,7 +344,7 @@ La console montre, pour toutes les équipes :
 | Actualités du marché | Public |
 | Rapport d'entreprise, analyse des écarts, journal et qualité des prévisions, plan | Privé de l'entreprise |
 | Décomposition causale en 4 barres | Privé de l'entreprise (champs déclarés exacts) |
-| Décomposition par levier | Console (ouvrable en Bachelor) |
+| Décomposition par levier | Console pendant la partie ; toutes les équipes en fin de partie ; ouvrable pendant la partie en Bachelor |
 | Décomposition par concurrent, vraies valeurs, alertes ignorées, contrefactuels à la demande | Console uniquement |
 | Messages du coach | Privé de l'entreprise, selon le profil |
 
