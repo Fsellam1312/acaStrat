@@ -447,7 +447,9 @@ def _etat_marche(
             if total > 0:
                 montants = ven * (np.array([d.prix[b] for b in marques])[:, None] * facteurs[None, :])
                 prix_payes[s] = float(montants.sum() / total)
+    ventes_canal = {b: {c: sum(par_seg[c] for par_seg in v.values()) for c in noms_canaux} for b, v in ventes.items()}
     return EtatMarche(
+        ventes_canal=figer(ventes_canal),
         fidelite=figer(fidelite),
         demande=figer(demande),
         ventes=figer(ventes),

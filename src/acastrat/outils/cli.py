@@ -7,12 +7,17 @@ Dossier de décisions : `DOSSIER/periode-<t>/<entreprise>.yaml` (par exemple `pe
 Une entreprise sans fichier reçoit le jeu par défaut (reconduction). Les actions de l'enseignant
 d'une période (prêts…) sont dans `DOSSIER/periode-<t>/console.yaml` (liste), par exemple :
 `- {type: pret, entreprise: F2, montant: 5000000, taux: 0.08, duree: 3}`.
+Le journal des équipes (prévisions de la période, M11 §4.5) est dans `DOSSIER/periode-<t>/journal.yaml` :
+`F1: {previsions: [{indicateur: ventes, marque: F1-D-01, valeur: 250000, intervalle: [200000, 300000]}]}`.
 
 `simuler` écrit dans le dossier de sortie :
 - `periode-<tt>.json` : état complet de chaque période (sérialisation canonique) ;
 - `empreintes.txt` : empreinte SHA-256 de chaque état ;
 - `rapport.md` : rapport lisible (budget, marché, canaux, capacité, R&D, comptes, indice) ;
 - `rapports.xlsx` : classeur des rapports (indice, comptes de résultat, marques, prêts, coupes, grand livre) ;
+- `equipes/<F>/periode-<tt>.json` et `equipes/<F>/rapport.md` : ce que reçoit chaque équipe (actualités, rapport
+  d'entreprise, études livrées, décomposition causale en 4 barres, analyse des écarts, coach, journal) ;
+- `console/decomposition.json` : décomposition exacte (et détail par levier avec `--leviers`) ;
 - `manifeste.json` : toutes les entrées (registre, scénario, décisions, graine) et les empreintes.
 `rejouer` recalcule la partie à partir du seul manifeste et compare les empreintes.
 """
@@ -37,6 +42,7 @@ from ..engine.erreurs import ErreurMoteur
 from ..engine.etat import EtatPeriode
 from ..engine.modules.m08_finance import indice_final
 from ..engine.registre import Registre, chemin_registre_par_defaut
+from .equipes import ecrire_sorties_equipes
 from .excel import ecrire_classeur
 
 FORMAT_MANIFESTE = 1
@@ -45,12 +51,15 @@ FORMAT_MANIFESTE = 1
 # ----------------------------------------------------------------------------------------
 # Entrées
 # ----------------------------------------------------------------------------------------
-def lire_decisions(dossier: Path | None, nb_periodes: int) -> tuple[dict[int, dict[str, Any]], dict[int, list[Any]]]:
-    """Décisions par période et par entreprise, et actions de console par période."""
+def lire_decisions(
+    dossier: Path | None, nb_periodes: int
+) -> tuple[dict[int, dict[str, Any]], dict[int, list[Any]], dict[int, dict[str, Any]]]:
+    """Décisions par période et par entreprise, actions de console et journal des équipes par période."""
     decisions: dict[int, dict[str, Any]] = {}
     console: dict[int, list[Any]] = {}
+    journal: dict[int, dict[str, Any]] = {}
     if dossier is None:
-        return decisions, console
+        return decisions, console, journal
     if not dossier.is_dir():
         raise ErreurMoteur(f"dossier de décisions introuvable : {dossier}")
     for t in range(1, nb_periodes + 1):
@@ -63,9 +72,13 @@ def lire_decisions(dossier: Path | None, nb_periodes: int) -> tuple[dict[int, di
                 if not isinstance(contenu, list):
                     raise ErreurMoteur(f"{fichier} : une liste d'actions est attendue")
                 console[t] = contenu
+            elif fichier.stem == "journal":
+                if not isinstance(contenu, dict):
+                    raise ErreurMoteur(f"{fichier} : un dictionnaire entreprise -> journal est attendu")
+                journal[t] = contenu
             else:
                 decisions.setdefault(t, {})[fichier.stem] = contenu if contenu is not None else {}
-    return decisions, console
+    return decisions, console, journal
 
 
 @dataclasses.dataclass(frozen=True)
@@ -73,6 +86,8 @@ class Partie:
     scenario: Any
     registre: Registre
     etats: list[EtatPeriode]
+    graine: int = 0
+    console: Mapping[int, Sequence[Any]] | None = None
 
 
 def executer(
@@ -90,7 +105,8 @@ def executer(
         raise ErreurMoteur(f"scénario illisible : {exc}") from exc
     scenario = module_scenario.depuis_dict(brut, base)
     registre = scenario.registre(base)
-    return Partie(scenario, registre, pipeline.simuler_partie(scenario, registre, graine, nb_periodes, decisions, console))
+    etats = pipeline.simuler_partie(scenario, registre, graine, nb_periodes, decisions, console)
+    return Partie(scenario, registre, etats, graine, dict(console or {}))
 
 
 # ----------------------------------------------------------------------------------------
@@ -112,7 +128,8 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int, final: 
         "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), distribution",
         "(couverture des canaux, force commerciale), choix des clients, capacité (plan, effet d'expérience, parc GPU",
         "et cloud, coûts de service), R&D et portefeuille (projets, achèvement, lancer, modifier, retirer),",
-        "comptes de résultat, prêts et indice. Études, coach et bots arrivent avec les incréments suivants.",
+        "comptes de résultat, prêts et indice, études de marché, rapports d'équipe, décomposition causale et coach",
+        "(sorties par équipe dans `equipes/`). Les bots arrivent avec l'incrément suivant.",
         "",
     ]
     for etat in etats[1:]:
@@ -288,7 +305,8 @@ def _tableau_rd(etat: EtatPeriode) -> list[str]:
     return lignes
 
 
-def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], scenario_id: str, graine: int) -> None:
+def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], scenario_id: str, graine: int,
+                   journal: Mapping[int, Mapping[str, Any]] | None = None, leviers: bool = False) -> None:
     etats = partie.etats
     sortie.mkdir(parents=True, exist_ok=True)
     for etat in etats:
@@ -297,6 +315,7 @@ def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], s
     final = indice_final(partie.registre, partie.scenario, etats) if len(etats) > 1 else {}
     (sortie / "rapport.md").write_text(rapport(etats, scenario_id, graine, final), encoding="utf-8")
     ecrire_classeur(sortie / "rapports.xlsx", etats, final)
+    ecrire_sorties_equipes(sortie, partie, journal, leviers)
     (sortie / "manifeste.json").write_text(json.dumps(manifeste, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -306,7 +325,7 @@ def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], s
 def commande_simuler(args: argparse.Namespace) -> int:
     registre_texte = Path(args.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
     scenario_texte = Path(args.scenario).read_text(encoding="utf-8")
-    decisions, console = lire_decisions(Path(args.decisions) if args.decisions else None, args.periodes)
+    decisions, console, journal = lire_decisions(Path(args.decisions) if args.decisions else None, args.periodes)
     partie = executer(registre_texte, scenario_texte, args.graine, args.periodes, decisions, console)
     etats = partie.etats
     scenario_id = str((yaml.safe_load(scenario_texte).get("scenario") or {}).get("identifiant", "?"))
@@ -319,9 +338,10 @@ def commande_simuler(args: argparse.Namespace) -> int:
         "scenario": scenario_texte,
         "decisions": {str(t): d for t, d in sorted(decisions.items())},
         "console": {str(t): a for t, a in sorted(console.items())},
+        "journal": {str(t): j for t, j in sorted(journal.items())},
         "empreintes": {str(e.periode): e.empreinte() for e in etats},
     }
-    ecrire_sorties(Path(args.sortie), partie, manifeste, scenario_id, args.graine)
+    ecrire_sorties(Path(args.sortie), partie, manifeste, scenario_id, args.graine, journal, args.leviers)
     print(f"{len(etats) - 1} période(s) simulée(s). Empreinte finale : {etats[-1].empreinte()}")
     print(f"Sorties : {args.sortie}")
     return 0
@@ -365,6 +385,8 @@ def construire_analyseur() -> argparse.ArgumentParser:
     s.add_argument("--graine", type=int, required=True)
     s.add_argument("--decisions", help="dossier des décisions (periode-<t>/<entreprise>.yaml)")
     s.add_argument("--sortie", required=True)
+    s.add_argument("--leviers", action="store_true",
+                   help="calcule aussi le détail de la décomposition par levier (console ; environ 6 s par équipe et par période)")
     s.set_defaults(fonction=commande_simuler)
 
     r = sous.add_parser("rejouer", help="rejoue une partie depuis son manifeste et compare les empreintes")

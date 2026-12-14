@@ -1,6 +1,6 @@
 # M11 — Coach, rapports et décomposition causale
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E8 en §10 (journal D26).
 > Décisions amont : journal B11 (coach et outil de plan marketing repris de Markstrat), Q18 (pas de rôles, journal de décisions), Q23 (coach masquable) ; objectifs pédagogiques, principe 4 (« causalité lisible ») ; GDD §8.
 > Équivalent Markstrat : actualités du marché (newsletter), rapport d'entreprise, retours automatiques du coach, outil de plan marketing (prévisions saisies par l'équipe et comparées au réalisé). **Ajouts propres au projet** :
 > - une **décomposition causale** des variations par rejeu contrefactuel du moteur ;
@@ -347,6 +347,30 @@ La console montre, pour toutes les équipes :
 | Décomposition par levier | Console pendant la partie ; toutes les équipes en fin de partie ; ouvrable pendant la partie en Bachelor |
 | Décomposition par concurrent, vraies valeurs, alertes ignorées, contrefactuels à la demande | Console uniquement |
 | Messages du coach | Privé de l'entreprise, selon le profil |
+
+## 10. Précisions de lecture (incrément E8)
+
+Choix d'implémentation qui complètent la fiche (journal D26).
+
+**Vues.** Chaque champ de l'état porte une étiquette de visibilité. La vue d'une équipe (`VueEquipe`) contient la vue publique, sa vue privée (ses marques, projets, décisions retenues et écritures), les actualités, son rapport, ses études, sa décomposition et son journal. Aucun champ « console » n'y entre. Le coach ne lit que cette vue ; un test à base de propriétés vérifie qu'en perturbant les champs console et les données privées d'une autre équipe, la vue et les messages du coach restent identiques.
+
+**Décomposition causale.**
+- Les décisions « réelles » sont les décisions **retenues** après contrôle et coupes. La référence est la **reconduction** des décisions de t − 1, projets en cours poursuivis.
+- Groupes : vos décisions, concurrents, environnement. Valeur de Shapley sur les 2³ coalitions (7 rejeux par entreprise), interactions partagées par convention. La « dynamique héritée » est l'écart entre la référence et la période précédente.
+- Détail par levier (prix, communication, distribution, produit, capacité) par valeur d'Owen. Les études sont rattachées à la communication.
+- Indicateurs : ventes en sièges, part en valeur en points, contribution après marketing par marque et contribution nette de la division, en euros. Ces deux derniers ne sont pas décomposés à t = 1, faute de compte en période 0.
+- Arrondis publiés : 0,1 point, 1 % des ventes de t − 1, 1 000 €.
+
+**Analyse des écarts.** Effets marché, part, prix, mix de canaux, coût unitaire et marketing ; effets lancement et retrait pour une marque qui apparaît ou disparaît. La division ajoute une ligne « autres lignes ». La somme des effets est exacte.
+
+**Journal.** MAPE, biais, couverture de l'intervalle et score d'intervalle de Gneiting et Raftery (α = 0,2).
+
+**Coach.** Règles mises en œuvre : CO-RUPT, CO-SURCAP, CO-BUDGET, CO-PRIX, CO-GPU, CO-PERTE, CO-AVEUGLE, CO-PROMESSE, CO-NOTO, CO-CODEQ, CO-PREV.
+- CO-PROMESSE ne s'appuie que sur la régression de la perception sur le logarithme de la valeur physique, tirée de l'étude E5 de l'équipe.
+- CO-REG est reportée à l'incrément E10 (conformité réglementaire).
+- La clé de profil `emba` devient `executive_mba` ; un profil inconnu est refusé.
+
+**Reporté.** Tableau de bord (§4.6), outil de plan marketing (§4.7) et dossier de débriefing.
 
 ## Références
 

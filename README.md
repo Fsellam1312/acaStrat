@@ -18,6 +18,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E5** (capacité et coûts de service) : intensité de calcul et courbe d'expérience, plan de capacité (servi jusqu'à 1,2 × plan, sans stock reporté), parc GPU propre (achat livré l'année suivante, amortissement sur 3 ans, charge de capital, exploitation, plafond d'investissement), réservation cloud (engagement de 80 %, dépassement à la demande), baisse du prix du calcul et générations de GPU, surcoût de sécurité, capacité inutilisée ; anti-dumping sur le coût de revient estimé ; tableau de capacité dans le rapport.
 - **E6** (R&D et portefeuille) : projets R&D (intensité minimale, budget requis caché selon complexité, nouveauté, pression sur le coût et expérience), achèvement certain, incertain ou manqué avec tirage reproductible, étude de faisabilité, estimation immédiate biaisée à la hausse ; opérations de portefeuille (modifier, lancer, retirer) et leurs effets sur perceptions, notoriété, couverture, fidélité et expérience ; coût de retrait ; projets et opérations dans le rapport.
 - **E7** (finance et indice) : compte de résultat par marque, par marché et pour la division, au centime, dérivé du grand livre ; prêts accordés par l'enseignant (échéancier, intérêts, remboursement sur le budget) ; indice de performance publié à chaque période (contribution, part en valeur, croissance, renouvellement) et règle de fin de partie ; classeur Excel des rapports.
+- **E8** (études, rapports et coach) : les 14 études de marché, estimées sur des échantillons de la population simulée (intervalles de Wilson, panel, funnel, échelles sémantiques, carte perceptuelle MDS, analyse conjointe, attribution, expérimentations par rejeu contrefactuel, prévision) ; vues d'équipe filtrées par visibilité ; actualités et rapport d'entreprise ; décomposition causale des variations (valeur de Shapley sur rejeux contrefactuels) et analyse des écarts ; journal de prévisions noté ; coach à règles. Sorties par équipe dans `equipes/<entreprise>/`. Tests de non-fuite et de validité statistique.
 
 ## Démarrage rapide
 
@@ -26,6 +27,8 @@ uv sync
 uv run pytest
 uv run acastrat simuler --scenario scenarios/test-minimal.yaml --periodes 4 --graine 1 --sortie sorties/essai
 # sorties/essai/rapport.md et sorties/essai/rapports.xlsx
+# sorties/essai/equipes/F1/rapport.md : actualités, études, décomposition, coach de l'équipe F1
+# décisions : --decisions <dossier> (periode-<t>/<entreprise>.yaml, periode-<t>/journal.yaml)
 uv run acastrat rejouer --manifeste sorties/essai
 ```
 

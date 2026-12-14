@@ -7,7 +7,7 @@ période courante lus. `verifier_declarations` contrôle à l'import :
   les deux moitiés d'un même module (M06a/M06b, M07a/M07b) peuvent l'écrire,
   la seconde à condition de lire la première ;
 - un module ne lit en période t qu'un sous-état produit à une étape antérieure (acyclicité).
-Les modules pas encore implémentés sont des déclarations fidèles avec un corps `sans_effet`.
+Les modules pas encore implémentés sont des déclarations fidèles avec un corps `sans_effet` (`implemente=False`).
 """
 
 from __future__ import annotations
@@ -50,8 +50,10 @@ DECLARATIONS: tuple[Declaration, ...] = (
         ("env", "portefeuille", "distribution", "capacite", "marche"),
         m08_finance.comptabiliser,
     ),
-    Declaration("M09", 12, "Études de marché", (), TOUT, sans_effet, implemente=False),
-    Declaration("M11", 13, "Rapports", (), TOUT, sans_effet, implemente=False),
+    # M09 et M11 lisent l'historique et n'écrivent rien : études et rapports sont calculés à la demande,
+    # hors du pipeline (m09_etudes, m11_rapports), car ils rejouent des périodes (expérimentations, décomposition).
+    Declaration("M09", 12, "Études de marché", (), TOUT, sans_effet),
+    Declaration("M11", 13, "Rapports", (), TOUT, sans_effet),
     Declaration("M12", 14, "Bots", ("bots",), (), sans_effet, implemente=False),
 )
 

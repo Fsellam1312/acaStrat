@@ -24,9 +24,15 @@ def test_simuler_puis_rejouer(tmp_path, capsys):
     )
     sortie = _simuler(tmp_path, "--decisions", str(tmp_path / "decisions"))
     assert sorted(p.name for p in sortie.iterdir()) == [
-        "empreintes.txt", "manifeste.json", "periode-00.json", "periode-01.json", "periode-02.json", "periode-03.json", "rapport.md",
-        "rapports.xlsx",
+        "console", "empreintes.txt", "equipes", "manifeste.json", "periode-00.json", "periode-01.json", "periode-02.json",
+        "periode-03.json", "rapport.md", "rapports.xlsx",
     ]
+    assert sorted(p.name for p in (sortie / "equipes").iterdir()) == ["F1", "F2", "F3", "F4"]
+    f3 = json.loads((sortie / "equipes" / "F3" / "periode-02.json").read_text(encoding="utf-8"))
+    assert [e["type"] for e in f3["etudes"]] == ["E2"]
+    assert f3["decomposition"]["visibilite"] == "exact_declare"
+    assert "Décomposition causale" in (sortie / "equipes" / "F3" / "rapport.md").read_text(encoding="utf-8")
+    assert (sortie / "console" / "decomposition.json").is_file()
     manifeste = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
     assert manifeste["decisions"]["2"]["F3"]["etudes"] == [{"type": "E2", "marche": "dialoq"}]
     assert "| F3 | soumises |" in (sortie / "rapport.md").read_text(encoding="utf-8")
@@ -61,3 +67,24 @@ def test_empreintes_identiques_entre_deux_executions(tmp_path):
     b = _simuler(tmp_path / "b")
     assert (a / "empreintes.txt").read_text() == (b / "empreintes.txt").read_text()
     assert (a / "periode-03.json").read_bytes() == (b / "periode-03.json").read_bytes()
+
+
+def test_journal_et_sorties_d_equipe(tmp_path):
+    dec = tmp_path / "decisions" / "periode-1"
+    dec.mkdir(parents=True)
+    (dec / "journal.yaml").write_text(
+        "F2:\n  previsions:\n"
+        "    - {indicateur: ventes, marque: F2-D-01, valeur: 100000, intervalle: [80000, 120000]}\n",
+        encoding="utf-8",
+    )
+    sortie = tmp_path / "sortie"
+    assert main(["simuler", "--scenario", str(SCENARIO_TEST), "--periodes", "1", "--graine", "5", "--sortie", str(sortie),
+                 "--decisions", str(tmp_path / "decisions")]) == 0
+    f2 = json.loads((sortie / "equipes" / "F2" / "periode-01.json").read_text(encoding="utf-8"))
+    assert f2["journal"]["previsions"][0]["marque"] == "F2-D-01"
+    assert "erreur_relative" in f2["journal"]["previsions"][0]
+    f2_0 = json.loads((sortie / "equipes" / "F2" / "periode-00.json").read_text(encoding="utf-8"))
+    assert sorted({e["type"] for e in f2_0["etudes"]}) == ["E1", "E14", "E2", "E4"]  # études gratuites de la période 0
+    manifeste = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
+    assert "F2" in manifeste["journal"]["1"]
+    assert "F2" not in manifeste["decisions"].get("1", {})  # le journal n'est pas un jeu de décisions

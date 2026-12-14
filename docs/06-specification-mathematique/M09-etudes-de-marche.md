@@ -1,6 +1,6 @@
 # M09 — Études de marché et asymétrie d'information
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E8 en §10 (journal D26).
 > Décisions amont : journal Q23 (14 types + faisabilité et estimation R&D + coach), principe « chaque étude est une procédure statistique sur la population simulée » (`00-analyse-critique.md` §5) ; GDD §8.
 > Équivalent Markstrat : catalogue de 14 études (enquête consommateurs, panels, échelles sémantiques, MDS, analyse conjointe, veilles concurrentielles, reporting médias, funnel, benchmark, expérimentations, prévision). **Différence** : ici, chaque résultat est **réellement estimé** à partir d'un échantillon tiré de la population du moteur. Erreurs, biais et intervalles de confiance émergent de la procédure.
 
@@ -198,6 +198,25 @@ Position : **étape 12** (ordre canonique : `05-graphe-causal.md` §2), après l
 ## 9. Visibilité
 
 M09 **est** la couche de visibilité : elle définit ce que les équipes peuvent savoir. La console enseignant affiche, pour chaque étude, la valeur estimée **et** la vraie valeur, pour le débriefing (« vous avez pris cette décision sur une estimation à ±4 points »).
+
+## 10. Précisions de lecture (incrément E8)
+
+Choix d'implémentation qui complètent la fiche (journal D26).
+
+**Exécution.** Les études sont calculées **à la demande**, hors du pipeline, à partir de l'historique des états (`Historique`) : l'étape 12 ne modifie pas l'état. Les études gratuites de la période 0 sont E1, E2, E4 et E14 sur chaque marché ; sur un marché sans marque, elles sont « sans objet ». Les graines suivent le flux `etudes:<type>:<marché>[:renforce]`, si bien que deux acheteurs d'une même étude reçoivent le même résultat (syndication).
+
+**Visibilité de l'état.** Les ventes par segment (`EtatMarche.ventes`) sont réservées à la console : les équipes ne les voient qu'à travers le panel E2. Les ventes par canal de ses propres marques (`ventes_canal`) sont privées.
+
+**Estimateurs retenus.**
+- **E3** : la considération tient compte du prix de réservation et de la couverture ; la recommandation vaut logistique(μ (V − V₀)) × (1 − ϑ G).
+- **E5** : importance déclarée = 1 + 9 (1 − e^{−ω}) + erreur, plus δ_SD sur les attributs « socialement valorisés » (biais de désirabilité sociale).
+- **E6** : les répondants jugent les distances dans l'espace des axes nommés (M02), sur une échelle commune en 9 points (d / 20). La carte est obtenue par **SMACOF métrique** sur δ − 1, puis alignée par Procrustes sur les axes calculés à partir des perceptions estimées. Avec 8 marques en 3 dimensions, la version non métrique dégénère : 79 % des cartes au-dessus de 0,9 de corrélation, contre 100 % en métrique (médiane 0,985).
+- **E7** : prix et 3 attributs les plus importants (ω̄ pondéré par la population), 4 niveaux, plan orthogonal L16(4⁵). Les utilités partielles sont estimées par **logit ordonné « éclaté »** (rank-ordered logit) par maximum de vraisemblance, puis ramenées sur 0–100. Les moindres carrés sur les rangs compressaient les grands effets : 75 % d'ordres d'importance corrects, contre 96 % avec le logit.
+- **E10** : probabilité de contact = 1 − e^{−H}. L'attribution au dernier contact utilise les poids de conversion, ceux du digital étant multipliés par (1 + biais), avec un biais de 0,5. Le ROMI n'est publié que pour les marques de l'acheteur.
+- **E12, E13** : rejeu contrefactuel de la période avec +Δ appliqué aux décisions retenues, mêmes graines (nombres aléatoires communs) ; bruit lognormal σ = 0,15 par marque.
+- **E14** : projection de M05 à t + 1 et t + 5 avec l'environnement figé ; sur Codeq, biais d'optimisme b (1 − notoriété moyenne).
+
+**Reporté.** La console « valeur vraie / valeur estimée » est reportée au tableau de bord enseignant. Une étude « sans objet » est encore facturée par M08.
 
 ## Références
 

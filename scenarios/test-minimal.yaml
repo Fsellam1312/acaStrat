@@ -1,4 +1,4 @@
-# Scénario de test (incréments E1 à E7).
+# Scénario de test (incréments E1 à E8).
 # 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
@@ -134,8 +134,16 @@ surcharges:
   # --- Indice (E7) -------------------------------------------------------------------------------
   m08.indice.croissance_ref: 0.05      # croissance de référence du CA (tendance pondérée des segments)
 
+  # --- Études de marché (E8) ------------------------------------------------------------------------
+  # Erreurs de réponse (σ, points d'échelle) pour un segment de référence μ_s = 1 ; divisées par √μ_s.
+  m09.sigma_reponse: {perception: 1.0, ideal: 1.0, importance: 1.0, dissimilarite: 1.0}
+  m09.desirabilite_sociale: 1.0        # surdéclaration de l'importance de la sécurité (échelle 1–10)
+  m09.biais_attribution: 0.5           # le digital payant, mieux tracé, est surpondéré de 50 % au dernier contact
+  m09.biais_optimisme_codeq: 0.3       # optimisme de la prévision Codeq quand le marché est encore immature
+
 justifications:
   m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."
+  m09.desirabilite_sociale: "Scénario de test : surdéclaration d'un point sur 10 de l'importance de la sécurité, dans la plage du registre (biais de désirabilité sociale, Fisher 1993)."
   m05.elasticite_conjoncture: "Scénario de test : élasticités dans la plage du registre, plus fortes pour les segments entreprises."
 
 entreprises:

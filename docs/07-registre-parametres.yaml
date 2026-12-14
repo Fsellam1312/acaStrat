@@ -378,7 +378,7 @@ m11:
   budget_temps_decomposition: {desc: "temps maximal du calcul contrefactuel par période", classe: T, unite: s, valeur: 60, statut: fixe}
   coach_max_messages:  {classe: E, valeur: 5, bornes: [3, 8], statut: indicatif}
   coach_seuils:        {classe: E, statut: indicatif, valeur: {rupture: 0.10, surcapacite: 0.30, budget_non_depense: 0.10, periodes_perte: 2, periodes_sans_etude: 2, erreur_prevision: 0.30, tour_alerte_codeq: 3}}
-  coach_activation:    {classe: C, valeur: {bachelor: actif, master: actif, mba: "masqué à partir du tour 3", emba: masque}, statut: fixe, source: "03 §5"}
+  coach_activation:    {classe: C, valeur: {bachelor: actif, master: actif, mba: "masqué à partir du tour 3", executive_mba: masque}, statut: fixe, source: "03 §5"}
   alpha_intervalle:    {sym: "α", desc: "niveau de l'intervalle de prévision du journal (80 %)", classe: S, valeur: 0.2, statut: fixe, source: "Gneiting & Raftery 2007 (score d'intervalle)"}
 
 # -----------------------------------------------------------------------------

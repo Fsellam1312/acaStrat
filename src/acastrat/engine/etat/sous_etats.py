@@ -207,10 +207,12 @@ class EtatMarche:
 
     fidelite: Mapping[str, FideliteSegment] = champ(CONSOLE)  # segment -> H
     demande: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(CONSOLE)  # marque -> segment -> canal -> D
-    ventes: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(PRIVE)  # marque -> segment -> canal -> Q
+    # marque -> segment -> canal -> Q. Console : le découpage par segment ne s'obtient que par les panels (M09 E2).
+    ventes: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(CONSOLE)
     ventes_perdues: Mapping[str, float] = champ(PRIVE)  # marque -> L
     reports_recus: Mapping[str, float] = champ(CONSOLE)  # marque -> ventes issues du second choix
     prix_payes: Mapping[str, float] = champ(CONSOLE)  # segment -> p̄ (prix client moyen payé)
+    ventes_canal: Mapping[str, Mapping[str, float]] = champ(PRIVE, default_factory=dict)  # marque -> canal -> Q
 
 
 @dataclasses.dataclass(frozen=True)
