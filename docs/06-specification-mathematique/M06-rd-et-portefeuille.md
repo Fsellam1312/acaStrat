@@ -44,7 +44,7 @@ Le mécanisme doit faire ressentir :
 | Projets achevés : x, I^0 (intensité de base), I_min | M02 (ancre o), M07 (intensité, sécurité), rapports |
 | Marques actives et leur projet de base | toutes les fiches |
 | Dépenses R&D de la période, coûts de retrait | M08 |
-| Statut de conformité réglementaire de chaque marque | M10 |
+| Statut de conformité réglementaire de chaque marque (évalué après les opérations de portefeuille, contre le seuil publié par M10) | M01 (exclusion), M08 (amende) |
 
 ## 4. Équations
 
@@ -141,9 +141,9 @@ Chaque marque porte un statut de conformité vis-à-vis des seuils annoncés par
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 2**. Les opérations de portefeuille s'appliquent au début de la période. Les budgets de la période sont dépensés et l'achèvement est évalué **en fin de période**, après la simulation du marché ; les projets achevés sont utilisables en t+1. Ils n'influencent donc pas la période où ils sont développés (T6).
+Position : **étape 3** pour les opérations de portefeuille et le statut de conformité, **étape 10** pour l'achèvement des projets (ordre canonique : `05-graphe-causal.md` §2). Les opérations de portefeuille s'appliquent au début de la période. Les budgets de la période sont dépensés et l'achèvement est évalué **en fin de période**, après la simulation du marché ; les projets achevés sont utilisables en t+1. Ils n'influencent donc pas la période où ils sont développés (T6).
 
-Sorties : M02 (ancres o), M07 (I^0, x_sec), M08 (dépenses R&D, coûts de retrait, études de faisabilité), M10 (conformité), M09 (benchmark : dépenses R&D, nombre de projets).
+Sorties : M02 (ancres o), M07 (I^0, x_sec), M08 (dépenses R&D, coûts de retrait, études de faisabilité), M01 et M08 (conformité), M09 (benchmark : dépenses R&D, nombre de projets).
 
 ## 7. Risques d'exploitation et garde-fous
 

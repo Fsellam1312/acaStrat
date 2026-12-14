@@ -175,7 +175,7 @@ Projection M05 (`projeter(1)` et `projeter(5)`) par segment, à décisions figé
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 10**, après la simulation du marché (M01–M07) et avant la production des rapports (M11). M09 **lit** l'état du moteur et **n'écrit rien** dans l'état du marché. Les expérimentations E12 et E13 appellent le moteur en mode **contrefactuel pur** : copie de l'état, aucune persistance, mêmes graines hors modification testée. Les coûts sont transmis à M08.
+Position : **étape 12** (ordre canonique : `05-graphe-causal.md` §2), après la simulation du marché (M01–M07) et la finance (M08, utilisée par le benchmark) et avant la production des rapports (M11). M09 **lit** l'état du moteur et **n'écrit rien** dans l'état du marché. Les expérimentations E12 et E13 appellent le moteur en mode **contrefactuel pur** : copie de l'état, aucune persistance, mêmes graines hors modification testée. Les coûts, connus dès les commandes, sont imputés par M08 à l'étape 11.
 
 ## 7. Garanties d'asymétrie d'information (non-fuite)
 

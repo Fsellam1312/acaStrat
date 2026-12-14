@@ -36,7 +36,7 @@ Le mécanisme doit faire comprendre :
 | Initiatives | M03 |
 | Études commandées | M09 |
 | Budgets R&D, études de faisabilité, coûts de retrait | M06 |
-| Amendes et coûts exceptionnels d'événements | M10 |
+| Amendes réglementaires (paramètres M10, statut de conformité M06, chiffre d'affaires du périmètre M01) et coûts exceptionnels d'événements | M10, M06, M01 |
 | Prêts accordés | console enseignant |
 
 ### 3.2 Sorties
@@ -156,7 +156,7 @@ Indice_{f,t} = 1 000 · Σ_c w_c · clip( R_{c,f,t} , R_min , R_max )
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 9**, après le règlement de M07, l'achèvement des projets de M06 et la facturation des études de M09. M08 ne modifie aucune variable de marché : il **enregistre**, **agrège** et calcule le **budget de t+1** et l'**indice**.
+Position : **étape 11** (ordre canonique : `05-graphe-causal.md` §2), après le règlement de M07 et l'achèvement des projets de M06. Le coût des études est connu dès les commandes (décisions) : M08 n'attend pas les résultats de M09, qui s'exécute après lui. M08 ne modifie aucune variable de marché : il **enregistre**, **agrège** et calcule le **budget de t+1** et l'**indice**.
 
 Les coupes automatiques (§4.4) sont appliquées **avant** la simulation (étape 0 de la clôture), sur les décisions, afin que le marché soit simulé avec les montants réellement dépensés.
 

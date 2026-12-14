@@ -57,20 +57,22 @@ Ordres de grandeur, inchangés depuis `00-analyse-critique.md` §1 (hypothèse) 
 
 Ordre d'exécution d'une période (annuelle) et fiches correspondantes :
 
+> Ordre canonique détaillé dans `05-graphe-causal.md` §2. Il a été révisé lors de la rédaction du graphe : M05 passe en étape 2, car M03 a besoin de la population de l'année ; M06 et M07 s'exécutent en deux temps ; M08 applique les coupes budgétaires à l'étape 0.
+
 | Ordre | Fiche | Mécanisme |
 |---|---|---|
+| 0 et 11 | M08 Finance et budget | Compte de résultat jusqu'à la contribution nette, grand livre interne, budget = % de la contribution précédente (plancher et plafond), coupes automatiques, prêts, indice composite |
 | 1 | M10 Environnement et événements | Inflation, croissance, dérive des points idéaux, événements annoncés, progrès exogène (coût du calcul) |
-| 2 | M06 R&D et portefeuille | Versions de modèle, budget requis caché, intensité minimale, achèvement (certain / probabiliste / échec), faisabilité contre estimation immédiate, lancement / modification / retrait, plafond de 5 marques |
-| 3 | M02 Perceptions et positionnement | Attributs physiques → perçus, objectifs perceptuels (≤ 2 dimensions), limite de repositionnement liée à la notoriété, recherche publicitaire |
-| 4 | M03 Communication et notoriété | Budgets média par catégorie et par segment, débordement, notoriété (stock avec oubli), part de voix, initiatives, effet sur la demande totale |
-| 5 | M04 Distribution et force commerciale | ETP par canal et par marque, coûts d'embauche et de licenciement, couverture par canal, marges, remises |
-| 6 | M05 Demande de catégorie | Taille des segments, option de non-achat et alternatives gratuites, diffusion sur Codeq (bouche-à-oreille retardé et plafonné) |
-| 7 | **M01 Population et choix** | Population synthétique pondérée, utilité par distance au point idéal (prix asymétrique + plafond), inertie, logit, filtres notoriété × couverture × capacité |
-| 8 | M07 Capacité et coûts | Plan cloud ±20 %, parc GPU commun (achat t+1, amortissement 3 ans, charge de capital), allocation entre marques, sous-capacité, courbe d'expérience, intensité de calcul |
-| 9 | M08 Finance et budget | Compte de résultat jusqu'à la contribution nette, grand livre interne, budget = % de la contribution précédente (plancher et plafond), coupes automatiques, prêts, indice composite |
-| 10 | M09 Études de marché | Les 14 types, échantillonnage, biais, délais, coûts |
-| 11 | M11 Coach et rapports | Retours automatiques, rapports publics et privés, décomposition causale des variations (cascade) |
-| — | M12 Bots concurrents | Archétypes stratégiques, accès restreint aux mêmes rapports et études que les humains |
+| 2 | M05 Demande de catégorie | Taille des segments, option de non-achat et alternatives gratuites, diffusion sur Codeq (bouche-à-oreille retardé et plafonné) |
+| 3 et 10 | M06 R&D et portefeuille | Versions de modèle, budget requis caché, intensité minimale, achèvement (certain / probabiliste / échec), faisabilité contre estimation immédiate, lancement / modification / retrait, plafond de 5 marques |
+| 4 | M02 Perceptions et positionnement | Attributs physiques → perçus, objectifs perceptuels (≤ 2 dimensions), limite de repositionnement liée à la notoriété, recherche publicitaire |
+| 5 | M03 Communication et notoriété | Budgets média par catégorie et par segment, débordement, notoriété (stock avec oubli), part de voix, initiatives, effet sur la demande totale |
+| 6 | M04 Distribution et force commerciale | ETP par canal et par marque, coûts d'embauche et de licenciement, couverture par canal, marges, remises |
+| 7 et 9 | M07 Capacité et coûts | Plan cloud ±20 %, parc GPU commun (achat t+1, amortissement 3 ans, charge de capital), allocation entre marques, sous-capacité, courbe d'expérience, intensité de calcul |
+| 8 | **M01 Population et choix** | Population synthétique pondérée, utilité par distance au point idéal (prix asymétrique + plafond), inertie, logit, filtres notoriété × couverture × capacité |
+| 12 | M09 Études de marché | Les 14 types, échantillonnage, biais, délais, coûts |
+| 13 | M11 Coach et rapports | Retours automatiques, rapports publics et privés, décomposition causale des variations (cascade) |
+| 14 | M12 Bots concurrents | Archétypes stratégiques, accès restreint aux mêmes rapports et études que les humains |
 
 **Priorité de rédaction : M01 → M02 → M05 → M03 → M04 → M07 → M06 → M08 → M09 → M10 → M11 → M12.** Le modèle de choix conditionne tout le reste.
 

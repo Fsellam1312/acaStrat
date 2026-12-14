@@ -144,7 +144,7 @@ L'élasticité des ventes d'une marque à son effectif commercial (GC + INT), me
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 5**, après M03 (G_{b,t}) et avant M05 et M01. Pull, marges et part des ventes directes viennent de t−1 (T6). Les commerciaux de la période agissent sur la couverture de la période, comme dans Markstrat.
+Position : **étape 6** (ordre canonique : `05-graphe-causal.md` §2), après M03 (G_{b,t}) et avant M01. Pull, marges et part des ventes directes viennent de t−1 (T6). Les commerciaux de la période agissent sur la couverture de la période, comme dans Markstrat.
 
 Coûts transmis à M08 : effectif, recrutements, licenciements, Bd^app, Bd^dir. Bd^dir est comptabilisé ici, en coût commercial, et **utilisé** par M03 pour l'activation, sans double imputation.
 

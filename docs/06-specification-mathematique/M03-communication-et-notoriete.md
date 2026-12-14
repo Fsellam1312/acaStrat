@@ -46,7 +46,7 @@ Budget média : M_b = (1 − rs_b) · B^pub_b. Recherche : (rs_b) · B^pub_b.
 | H_{s,c} | habitudes médias : indice de contact du segment s avec la catégorie c | S |
 | cpe_{c,t} | coût par millier d'expositions de la catégorie c | S, indexé (M10) |
 | sp_c | débordement hors cible de la catégorie c | S |
-| M_{s,t} | population du segment | M05 |
+| M_{s,t} | population du segment | M05 (étape 2, calculée avant M03) |
 
 ### 3.3 Sorties
 
@@ -55,7 +55,7 @@ Budget média : M_b = (1 − rs_b) · B^pub_b. Recherche : (rs_b) · B^pub_b.
 | a_{s,b,t} : notoriété (assistée) de b dans s | M01 (considération), M02 (frein, en t+1), M09 |
 | Act_{b,s,t} : activation de la période | M01 (utilité, période courante) |
 | G_{b,t} : pression publicitaire de la marque | M04 (couverture de distribution) |
-| M^eff_{b,t} : dépense média effective | M05 (demande primaire, en t+1), M02 (part de voix) |
+| M^eff_{b,t} : dépense média effective | M05 (demande primaire, en t+1) |
 | R_b, effets d'initiatives | M01, M02, M04, M05 |
 | Coûts | M08 |
 
@@ -128,7 +128,7 @@ C'est le cœur de l'arbitrage **branding / performance** : couper la constructio
 
 ```
 G_{b,t} = Σ_s (M_s / Σ M) · Ĝ^eff_{b,s,t}        → M04 (la publicité aide à obtenir le référencement)
-M^eff_{b,t} = M_b · ε^R_b                          → M05 (demande primaire, t+1) ; M02 (part de voix)
+M^eff_{b,t} = M_b · ε^R_b                          → M05 (demande primaire, t+1)
 ```
 
 ### 4.6 Validation empirique visée
@@ -144,7 +144,7 @@ Chaque initiative vise une marque, dure une période et a un coût de scénario 
 | **Réussite client / support premium** | Les deux | par siège servi de la marque | R_b = 1 : l'inertie des clients de b est multipliée par (1 + ρ), ρ ≈ 0,5 | M01 | Une seule fois par marque ; coût proportionnel au volume |
 | **Programme partenaires** | Les deux | fixe | +x % de vitesse de gain de couverture dans le canal Intégrateurs | M04 | Plafond de couverture inchangé |
 | **Programme éducation** | Dialoq | fixe | Pression équivalente à un budget média ciblé Étudiants (catégorie contenus) + petite inertie sur ce segment | M03, M01 | Effet borné |
-| **Communauté développeurs et hackathons** | Codeq | fixe | Notoriété Pionniers et Startups (équivalent pression) + contribution à l'éveil de la catégorie X (bien commun) | M03, M05 | Effet borné |
+| **Communauté développeurs et hackathons** | Codeq | fixe | Notoriété Pionniers et Startups (équivalent pression) + contribution à l'éveil de la catégorie X en t+1, comme M^eff (bien commun) | M03, M05 | Effet borné |
 | **Certification de sécurité** | Les deux | fixe | « Vérité révélée » : B se cale immédiatement sur o pour la sécurité ou la conformité ; le décalage publicitaire Δ sur cet attribut est remis à 0 | M02 | Utile seulement si le produit est réellement sûr |
 | **Grand événement / partenariat média** | Les deux | fixe, élevé | Pression notoriété sur tous les segments du marché, avec débordement | M03 | Une par marché et par période |
 | **Offre d'essai au lancement** | Les deux | par nouveau client | Activation renforcée pour une marque lancée ou modifiée dans la période | M01 | Seulement l'année du lancement ou de la modification |
@@ -170,7 +170,7 @@ Effets chiffrés : paramètres d'équilibrage du registre. Chaque initiative doi
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 4**, après M02 (qui utilise les mêmes budgets) et avant M04 (couverture) et M05 (qui n'utilise M^eff qu'en t+1).
+Position : **étape 5** (ordre canonique : `05-graphe-causal.md` §2), après M05 (population M_{s,t}) et M02 (qui utilise les mêmes budgets), et avant M04 (couverture). M05 n'utilise M^eff qu'en t+1.
 
 Lien avec M01 : la notoriété et l'activation de la **période courante** entrent dans le choix de la période courante. La campagne de l'année agit sur les ventes de l'année, comme dans Markstrat. Ce n'est pas une boucle intra-période : M03 ne dépend d'aucune sortie de M01 en t (le plancher U vient de t−1).
 

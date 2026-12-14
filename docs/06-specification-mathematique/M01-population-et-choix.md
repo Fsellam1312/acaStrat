@@ -58,6 +58,7 @@ Le modèle doit faire émerger, sans les coder directement :
 | G_{b,t−1} : écart de promesse (sur-revendication perçue) | ≥ 0 | M02 (t−1) |
 | H_{i,j,t-1} : répartition de l'archétype i par marque achetée en t−1 (état) | proportion | M01 (t−1) |
 | K_{b,t} : capacité de service disponible pour b | sièges | M07 |
+| Statut de conformité de b et règle réglementaire en vigueur (seuil, périmètre, sanction) | booléen par segment | M06 (étape 3) et M10 : une marque non conforme est exclue de la considération dans le périmètre (sanction a) |
 
 ### 3.3 Sorties
 
@@ -232,7 +233,7 @@ Classes : **L** = littérature (ordre de grandeur), **S** = donnée de scénario
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 7** de la période (`02-plan-de-developpement.md` §4). Le calcul se fait après M10 (idéaux et V0), M02 (perceptions), M03 (notoriété), M04 (couverture) et M05 (potentiel), et avant M07 (ajustement de capacité, puis retour en §4.6), M08 (finance) et M09 (études).
+Position : **étape 8** de la période (ordre canonique : `05-graphe-causal.md` §2). Le calcul se fait après M10 (idéaux et V0), M02 (perceptions), M03 (notoriété), M04 (couverture) et M05 (potentiel), et avant M07 (ajustement de capacité, puis retour en §4.6), M08 (finance) et M09 (études).
 
 L'enchaînement M01 → M07 → M01 §4.6 est **séquentiel et non itératif** : demande, capacité ajustée à ±20 %, rationnement, second choix, fin.
 

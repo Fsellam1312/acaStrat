@@ -29,7 +29,7 @@ Le mécanisme doit garantir que **l'environnement change, mais de façon lisible
 | c^res_t, prix_parc_t, opex_g | prix du calcul (cloud, parc, exploitation) | M07 |
 | Φ_t | qualité des alternatives gratuites | M05 |
 | z̄_{s,k,t}, p̂_{s,t}, ω̄_{s,k,t} | idéaux, prix idéaux et importances des segments | M01, M02 |
-| Seuils réglementaires actifs | — | M06, M01 |
+| Règles réglementaires actives (seuil, périmètre, sanction) | — | M06 (statut de conformité), M01 (exclusion), M08 (amende) |
 
 ## 4. Équations
 
@@ -134,7 +134,7 @@ Règles :
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 1** de chaque période. M10 lit l'état de t−1 (parts, prix payés, perceptions, pressions publicitaires) et les événements programmés. Il produit l'environnement de t, avant toute autre fiche. Il n'utilise aucune sortie de la période courante (T6).
+Position : **étape 1** de chaque période (ordre canonique : `05-graphe-causal.md` §2). M10 lit l'état de t−1 (parts, prix payés, perceptions, pressions publicitaires) et les événements programmés. Il produit l'environnement de t, avant toute autre fiche. Il n'utilise aucune sortie de la période courante (T6).
 
 ## 7. Risques d'exploitation et garde-fous
 

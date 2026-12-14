@@ -133,7 +133,7 @@ M05 expose une fonction **projeter(h)** qui calcule P et la demande de catégori
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 6**. Entrées en t : conjoncture et événements (M10, étape 1). Entrées en t−1 : ventes par segment (M01), dépenses médias effectives (M03). Sorties : P_{s,t} et V0_{s,t} vers M01 (étape 7) ; projections vers M09.
+Position : **étape 2** (ordre canonique : `05-graphe-causal.md` §2), juste après M10 : M05 ne dépend d'aucune sortie de la période courante autre que M10, et M03 a besoin de M_{s,t}. Entrées en t : conjoncture et événements (M10, étape 1). Entrées en t−1 : ventes par segment (M01), dépenses médias effectives (M03). Sorties : M_{s,t} vers M03 (étape 5) ; P_{s,t} et V0_{s,t} vers M01 (étape 8) ; projections vers M09.
 
 Toutes les rétroactions (publicité d'industrie, bouche-à-oreille) passent par t−1 : aucune boucle intra-période (T6).
 

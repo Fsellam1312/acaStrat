@@ -164,7 +164,7 @@ Pour la règle anti-dumping (M04) et pour l'aide à la décision : coût unitair
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 8**, en deux temps :
+Position : **étapes 7 et 9** (ordre canonique : `05-graphe-causal.md` §2), en deux temps :
 1. **Avant M01** (préparation) : calcul de I_{b,t}, de l'allocation du parc, de Rc_b et de K_b = 1,2 · Pl_b, qui ne dépendent que des décisions et de l'état.
 2. **Après M01** (règlement) : S_b, U_b, facturation et imputation des coûts, à partir des ventes servies (M01 §4.6).
 

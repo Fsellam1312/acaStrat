@@ -172,9 +172,9 @@ Les saturations exactes sont des paramètres de scénario ; l'étude MDS en publ
 
 ## 6. Interactions et ordre d'exécution
 
-Position : **étape 3**. Entrées : projets R&D actifs (M06, étape 2), décisions publicitaires, notoriété en t−1 (M03), idéaux de segment en t (M10, étape 1). Sorties : q vers M01 (étape 7) ; Ax vers M09 ; G vers M01 en t+1.
+Position : **étape 4** (ordre canonique : `05-graphe-causal.md` §2). Entrées : projets R&D actifs (M06, étape 3), décisions publicitaires de toutes les marques (part de voix calculée sur les budgets média M_b décidés, et non sur une sortie de M03), notoriété en t−1 (M03), idéaux de segment en t (M10, étape 1). Sorties : q vers M01 (étape 8) ; Ax vers M09 ; G vers M01 en t+1.
 
-M03 (étape 4) utilise les **mêmes** budgets publicitaires pour la notoriété. Il n'y a pas de double comptage : M02 ne traite que l'effet sur le **contenu perçu**, M03 l'effet sur la **notoriété** et la demande de catégorie. La part de recherche publicitaire améliore les deux (efficacité du média dans M03, qualité du message ici), conformément à Markstrat.
+M03 (étape 5) utilise les **mêmes** budgets publicitaires pour la notoriété. Il n'y a pas de double comptage : M02 ne traite que l'effet sur le **contenu perçu**, M03 l'effet sur la **notoriété** et la demande de catégorie. La part de recherche publicitaire améliore les deux (efficacité du média dans M03, qualité du message ici), conformément à Markstrat.
 
 ## 7. Risques d'exploitation et garde-fous
 

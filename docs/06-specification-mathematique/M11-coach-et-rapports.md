@@ -307,7 +307,7 @@ La console montre, pour toutes les équipes :
 
 ## 6. Interactions et ordre d'exécution
 
-- Position : **étape 11**, la dernière de la période, après M09.
+- Position : **étape 13**, la dernière de la période, après M09 (ordre canonique : `05-graphe-causal.md` §2).
 - M11 **lit** tout et **n'écrit rien** dans l'état du marché.
 - Les rejeux contrefactuels utilisent le mode « contrefactuel pur » déjà défini pour M09 (copie de l'état, mêmes graines, aucune persistance) et n'appellent que M10 et M01 à M08.
 - Les bots (M12) décident ensuite, à partir des rapports et des études produits par M11 et M09, par la même interface que les équipes.
