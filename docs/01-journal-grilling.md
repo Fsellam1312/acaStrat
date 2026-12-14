@@ -10,6 +10,10 @@
 |---|---|---|
 | D1 | Univers : marché établi = **assistants conversationnels (chatbots)** ; marché émergent = **assistants de code**. Transposition du couple marché établi / marché émergent de Markstrat. | 2026-12-14 |
 | D2–D12 | Validées en bloc (voir `00-analyse-critique.md` §10), **sous réserve des conflits listés en B**, que la règle « au plus près de Markstrat » rouvre. | 2026-12-14 |
+| D13 | **Prix d'ordre de grandeur réaliste** en euros (option A de `10-protocole-calibration.md` §3.1). Le manuel précise que les prix sont plausibles, mais que seules les études du jeu renseignent sur ce marché fictif. Tranche la réserve de Q24. | 2026-12-14 |
+| D14 | **Détail de la décomposition causale par levier** : console pendant la partie, révélé à toutes les équipes en fin de partie, ouvert pendant la partie en profil Bachelor (M11 §4.2). | 2026-12-14 |
+| D15 | **Bots** : le nombre d'entreprises virtuelles est public ; leur identité ne l'est pas, sauf décision de l'enseignant ; toujours révélée au débriefing (M12 §7). | 2026-12-14 |
+| D16 | **Aucune IA dans le produit.** acaStrat est un logiciel entièrement déterministe, sans modèle de langage ni service d'IA, à l'exécution comme dans le code livré. Les conventions de développement sont dans un fichier neutre, `CONTRIBUTING.md`, et non dans un fichier propre à un outil. | 2026-12-14 |
 
 ## B. Incohérences et faiblesses détectées dans la v0.1 (auto-critique)
 
@@ -94,7 +98,7 @@ La lecture du manuel public de Markstrat (édition 2023) et le nouveau choix d'u
 | Q20 | **Noms de marque libres** (unicité contrôlée), badge entreprise et pastille de marché affichés automatiquement. Projets R&D = « versions de modèle » nommées librement, avec un identifiant système. | Aucune reprise de la convention de Markstrat. |
 | Q22 | **Segments Codeq** : Pionniers (*hackers* ; autonomie maximale, prix secondaire), Startups tech (vitesse, rapport qualité-prix), Équipes d'entreprise (conformité, intégrations, contrôle), avec une dynamique de diffusion des premiers vers les suivants. | Noms définitifs à valider dans le GDD. |
 | Q23 | **Les 14 types d'études transposés en V1**, plus l'étude de faisabilité R&D (exacte mais lente), l'estimation R&D immédiate (biaisée) et des retours automatiques d'un « coach » masquables par l'enseignant. | Chaque étude est une procédure statistique sur un échantillon de la population simulée. |
-| Q24 | **Monnaie : l'euro.** Pays fictif d'environ 65 millions d'habitants. | Risque d'ancrage sur les prix réels des services d'IA (≈ 20 €/mois) : il faut soit des prix de scénario cohérents avec le réel, soit l'annoncer explicitement dans le manuel. À trancher lors de la calibration. |
+| Q24 | **Monnaie : l'euro.** Pays fictif d'environ 65 millions d'habitants. | Risque d'ancrage sur les prix réels des services d'IA (≈ 20 €/mois) : il faut soit des prix de scénario cohérents avec le réel, soit l'annoncer explicitement dans le manuel. **Tranché : prix d'ordre de grandeur réaliste (D13).** |
 | Q9 | **Freemium exclu en V1.** Les alternatives gratuites sont modélisées comme une **option extérieure** dont l'attrait évolue. | Le modèle de choix doit intégrer cette option extérieure (déjà prévue par B12). |
 
 ## E. Décisions techniques tranchées par l'architecte (cohérence interne)

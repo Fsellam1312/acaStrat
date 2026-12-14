@@ -45,7 +45,7 @@ C'est le travail de conception du scénario de référence, avant tout ajustemen
 | **A. Ordres de grandeur réels** (recommandée) | Prix annuels par siège plausibles au regard du marché réel : quelques centaines d'euros par an en grand public, davantage en entreprise | Crédibilité immédiate pour des étudiants qui connaissent les abonnements à 20 € par mois ; le raisonnement sur les prix se transpose à la réalité | Les étudiants peuvent ancrer leurs décisions sur les prix réels plutôt que sur les études du jeu ; il faut donc que les préférences du scénario restent cohérentes avec ces ordres de grandeur |
 | **B. Échelle fictive annoncée** | Niveaux arbitraires, mais cohérents entre eux, explicitement présentés comme fictifs dans le manuel | Aucun ancrage extérieur | Moins crédible ; risque de confusion avec l'euro réel |
 
-Recommandation : **option A**. Le manuel précise que les prix sont plausibles mais que seules les études du jeu renseignent sur ce marché fictif.
+**Décision (D13) : option A.** Le manuel précise que les prix sont plausibles mais que seules les études du jeu renseignent sur ce marché fictif.
 
 ### 3.2 Cohérence économique de la période 0
 

@@ -121,7 +121,7 @@ Une classe de Master, 6 à 8 tours. Observation, questionnaire, analyse des jour
 
 - Les documents `docs/` font foi. Toute divergence code/documentation est un bug de l'un ou de l'autre, tranché explicitement.
 - Toute décision nouvelle donne lieu à une ligne dans le journal ou à un ADR.
-- Un `CLAUDE.md` à la racine sera créé au début de la Phase 1 (conventions de code, commandes de test, règles de non-fuite et de déterminisme).
+- Un `CONTRIBUTING.md` à la racine sera créé au début de la Phase 1 : conventions de code, commandes de test, règles de non-fuite et de déterminisme. Il s'adresse à tout développeur, humain ou assisté par un outil. Aucun fichier propre à un outil d'IA n'est ajouté au dépôt (D16).
 
 ## 10. Prochaine étape proposée
 
