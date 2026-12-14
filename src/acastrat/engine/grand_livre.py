@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from .erreurs import ErreurComptable
 from .etat.sous_etats import CompteResultat, figer
@@ -113,8 +113,24 @@ def verifier_equilibre(ecritures: Iterable[Ecriture]) -> None:
             raise ErreurComptable(f"grand livre déséquilibré pour {entreprise} : {total}")
 
 
-def compte_de_resultat(ecritures: Iterable[Ecriture], entreprise: str, marques: Iterable[str]) -> CompteResultat:
-    """Compte de résultat d'une entreprise pour une période (M08 §4.2)."""
+def octroi_pret(periode: int, entreprise: str, montant: int, libelle: str) -> Ecriture | None:
+    """Prêt du groupe : la dette envers le groupe augmente (crédit du compte de prêts)."""
+    if montant == 0:
+        return None
+    return Ecriture(periode, entreprise, GROUPE, PRETS, montant, None, "M08", libelle)
+
+
+def remboursement_pret(periode: int, entreprise: str, montant: int, libelle: str) -> Ecriture | None:
+    if montant == 0:
+        return None
+    return Ecriture(periode, entreprise, PRETS, GROUPE, montant, None, "M08", libelle)
+
+
+def compte_de_resultat(
+    ecritures: Iterable[Ecriture], entreprise: str, marques: Iterable[str], marches: Mapping[str, str] | None = None,
+) -> CompteResultat:
+    """Compte de résultat d'une entreprise pour une période (M08 §4.2), par marque, par marché
+    (`marches` : marque -> marché) et pour la division."""
     ecritures = [e for e in ecritures if e.entreprise == entreprise]
     s = soldes(ecritures)
 
@@ -144,4 +160,9 @@ def compte_de_resultat(ecritures: Iterable[Ecriture], entreprise: str, marques: 
         **{c.split(":", 1)[1]: total(c) for c in CHARGES_DIVISION},
     }
     division["contribution_nette"] = capm_total - sum(total(c) for c in CHARGES_DIVISION)
-    return CompteResultat(par_marque=figer(par_marque), division=figer(division))
+    par_marche: dict[str, dict[str, int]] = {}
+    for m, lignes in par_marque.items():
+        cumul = par_marche.setdefault((marches or {}).get(m, "?"), {})
+        for cle, v in lignes.items():
+            cumul[cle] = cumul.get(cle, 0) + v
+    return CompteResultat(par_marque=figer(par_marque), division=figer(division), par_marche=figer(par_marche))

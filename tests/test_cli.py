@@ -25,6 +25,7 @@ def test_simuler_puis_rejouer(tmp_path, capsys):
     sortie = _simuler(tmp_path, "--decisions", str(tmp_path / "decisions"))
     assert sorted(p.name for p in sortie.iterdir()) == [
         "empreintes.txt", "manifeste.json", "periode-00.json", "periode-01.json", "periode-02.json", "periode-03.json", "rapport.md",
+        "rapports.xlsx",
     ]
     manifeste = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
     assert manifeste["decisions"]["2"]["F3"]["etudes"] == [{"type": "E2", "marche": "dialoq"}]

@@ -38,6 +38,7 @@ from .modules.m04_distribution import couts_digitaux
 from .modules.m05_demande import ancre_v0, demande_initiale
 from .modules.m06_rd import projets_initiaux
 from .modules.m07_capacite import etat_initial as capacite_initiale
+from .modules.m08_finance import chiffre_affaires_initial
 from .modules.m10_environnement import environnement_initial
 from .monnaie import en_centimes
 from .registre import Registre
@@ -118,6 +119,7 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
     marche, v0 = marche_initial(donnees, penetration)
     demande = demande_initiale(registre, env, {s: ancre_v0(registre, s, v, env) for s, v in v0.items()})
 
+    ca0 = chiffre_affaires_initial(portefeuille, marche, distribution)
     sous_etats = {
         "env": env,
         "demande": demande,
@@ -128,11 +130,13 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
         "capacite": capacite,
         "marche": marche,
         "finance": EtatFinance(
-            chiffre_affaires=figer({f: 0 for f in ids}),
+            chiffre_affaires=figer({f: ca0.get(f, 0) for f in ids}),
             contribution_nette=figer({f: 0 for f in ids}),
             comptes=figer({}),
             budget_courant=figer({}),
             budget_suivant=figer({f: en_centimes(scenario.budget_initial[f]) for f in ids}),
+            ca_reference=figer({f: ca0.get(f, 0) for f in ids}),
+            cn_cumulee=figer({f: 0 for f in ids}),
         ),
     }
     return EtatPeriode(
@@ -222,11 +226,14 @@ def simuler_partie(
     graine: int,
     nb_periodes: int,
     decisions: Mapping[int, Mapping[str, Any]] | None = None,
+    actions_console: Mapping[int, Sequence[Any]] | None = None,
 ) -> list[EtatPeriode]:
-    """Période 0 puis `nb_periodes` périodes. `registre` : registre de la partie (surcharges appliquées)."""
+    """Période 0 puis `nb_periodes` périodes. `registre` : registre de la partie (surcharges appliquées).
+    `actions_console` : période -> actions de l'enseignant (prêts…)."""
     decisions = decisions or {}
+    actions_console = actions_console or {}
     graines = Graines(graine)
     etats = [etat_initial(scenario, registre, graines)]
     for t in range(1, nb_periodes + 1):
-        etats.append(simuler_periode(etats[-1], decisions.get(t, {}), scenario, registre, graines))
+        etats.append(simuler_periode(etats[-1], decisions.get(t, {}), scenario, registre, graines, actions_console.get(t, ())))
     return etats

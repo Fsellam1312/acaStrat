@@ -17,6 +17,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E4** (distribution et force commerciale) : couverture des canaux Grands comptes, Intégrateurs et Magasins d'applications (ETP, publicité, dynamique de ventes, budget de mise en avant, programme partenaires), attrition accélérée sans commerciaux, par compression de marge et par conflit de canal ; recrutements et départs sur l'effectif total, rampe de productivité ; ventes par canal dans le rapport.
 - **E5** (capacité et coûts de service) : intensité de calcul et courbe d'expérience, plan de capacité (servi jusqu'à 1,2 × plan, sans stock reporté), parc GPU propre (achat livré l'année suivante, amortissement sur 3 ans, charge de capital, exploitation, plafond d'investissement), réservation cloud (engagement de 80 %, dépassement à la demande), baisse du prix du calcul et générations de GPU, surcoût de sécurité, capacité inutilisée ; anti-dumping sur le coût de revient estimé ; tableau de capacité dans le rapport.
 - **E6** (R&D et portefeuille) : projets R&D (intensité minimale, budget requis caché selon complexité, nouveauté, pression sur le coût et expérience), achèvement certain, incertain ou manqué avec tirage reproductible, étude de faisabilité, estimation immédiate biaisée à la hausse ; opérations de portefeuille (modifier, lancer, retirer) et leurs effets sur perceptions, notoriété, couverture, fidélité et expérience ; coût de retrait ; projets et opérations dans le rapport.
+- **E7** (finance et indice) : compte de résultat par marque, par marché et pour la division, au centime, dérivé du grand livre ; prêts accordés par l'enseignant (échéancier, intérêts, remboursement sur le budget) ; indice de performance publié à chaque période (contribution, part en valeur, croissance, renouvellement) et règle de fin de partie ; classeur Excel des rapports.
 
 ## Démarrage rapide
 
@@ -24,6 +25,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 uv sync
 uv run pytest
 uv run acastrat simuler --scenario scenarios/test-minimal.yaml --periodes 4 --graine 1 --sortie sorties/essai
+# sorties/essai/rapport.md et sorties/essai/rapports.xlsx
 uv run acastrat rejouer --manifeste sorties/essai
 ```
 

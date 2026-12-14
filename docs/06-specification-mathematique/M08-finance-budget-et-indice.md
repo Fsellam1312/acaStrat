@@ -1,6 +1,6 @@
 # M08 — Finance, budget et indice de performance
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E7 en §4.7 (journal D25).
 > Décisions amont : journal Q1 (centre de profit), Q7 (capex du groupe, amortissement et charge de capital dans la contribution), Q17 (indice composite publié, pondérations paramétrables), T6 ; GDD §7.
 > Équivalent Markstrat : compte de résultat jusqu'à la contribution nette, budget = 20 % de la contribution précédente (plancher et plafond), coupes automatiques, prêts, indice boursier composite. **Écarts** : le parc GPU (amortissement et charge de capital) et la formule de l'indice, publiée.
 
@@ -142,6 +142,29 @@ Indice_{f,t} = 1 000 · Σ_c w_c · clip( R_{c,f,t} , R_min , R_max )
 - Les pondérations sont **paramétrables** par l'enseignant (avec une somme égale à 1) et affichées aux équipes.
 - **Règle de fin de partie** (anti-court-termisme) : pour l'indice final, les dépenses de publicité, de force commerciale et de R&D de la **dernière** période sont remplacées, dans R1, par la moyenne des 3 périodes précédentes de l'équipe. Couper tous les investissements au dernier tour ne rapporte donc rien. Cette règle est **annoncée dès le début**.
 - L'indice est distinct de la note académique (`03-objectifs-pedagogiques.md` §6).
+
+### 4.7 Précisions de lecture (incrément E7)
+
+Choix d'implémentation qui complètent les équations ci-dessus (journal D25).
+
+**Grand livre.**
+- Prêt : l'octroi débite le compte courant du groupe et crédite le compte de prêts (dette) ; un remboursement fait l'inverse. Ni l'un ni l'autre ne touche la contribution ; seuls les intérêts sont une charge.
+- L'initiative « réussite client » (coût par siège du plan) est passée en **coût de service** de la marque, conformément à §4.2 ; elle reste couverte par le budget.
+- Le compte de résultat est aussi agrégé **par marché** (somme des lignes des marques du marché).
+- Le dépassement dû à la seule force commerciale reste en charge de force commerciale ; il est signalé au rapport, sans reclassement en éléments exceptionnels (la contribution nette est la même).
+
+**Prêts (actions de console).** Une action `{type: pret, entreprise, montant (€), taux, duree}` d'une période accorde le prêt au début de cette période. L'échéancier est calculé à l'octroi, en centimes : intérêts r^p · K en P, puis n annuités constantes ; le dernier principal solde exactement le capital. Budget de la période = budget publié en fin de période précédente + principal accordé − principal dû, sans descendre sous zéro.
+
+**Indice.**
+- **Entreprise de référence** : celle dont les quatre composantes valent 1 (contribution moyenne égale à CN^ref, part en valeur égale à 1 / nombre d'entreprises, CA sur la trajectoire de référence, moitié du CA renouvelé) ; son indice vaut 1 000 par construction.
+- **CN^ref** : valeur du registre si elle est fixée ; sinon, contribution implicite du budget initial moyen, CN^ref = B_1 / β_B (dans le scénario de test : 15 M€ / 0,2 = 75 M€), indexée sur l'indice des prix de la période.
+- **R1** : contribution nette cumulée depuis t = 1, divisée par t, rapportée à CN^ref indexé.
+- **R2** : ventes au prix client p_b (1 − δ_c), avant la marge des partenaires, tous marchés confondus.
+- **R3** : CA_{f,0} est le chiffre d'affaires de l'équilibre de la période 0 (ventes initiales × prix nets).
+- **R4** : marques lancées ou modifiées en cours de partie (période ≥ 1) depuis moins de 3 périodes ; les marques initiales ne comptent pas.
+- **Règle de fin de partie** : `indice_final` recalcule R1 pour la dernière période en remplaçant, dans sa contribution, la publicité (média et recherche), la force commerciale et la R&D par leur **moyenne simple** sur les périodes précédentes (au plus 3). La moyenne n'est pas corrigée de l'inflation, comme dans la formule.
+
+**Sorties.** Le rapport Markdown publie le compte de résultat de la division et l'indice de chaque période, puis l'indice final. Le classeur `rapports.xlsx` (vue console) contient l'indice et ses composantes, les comptes de résultat par marque, marché et division, les marques, les échéanciers de prêts, les coupes et écrêtages, et le grand livre.
 
 ## 5. Paramètres
 

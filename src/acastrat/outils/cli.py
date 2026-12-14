@@ -4,12 +4,15 @@
     acastrat rejouer --manifeste DOSSIER/manifeste.json
 
 Dossier de décisions : `DOSSIER/periode-<t>/<entreprise>.yaml` (par exemple `periode-1/F2.yaml`).
-Une entreprise sans fichier reçoit le jeu par défaut (reconduction).
+Une entreprise sans fichier reçoit le jeu par défaut (reconduction). Les actions de l'enseignant
+d'une période (prêts…) sont dans `DOSSIER/periode-<t>/console.yaml` (liste), par exemple :
+`- {type: pret, entreprise: F2, montant: 5000000, taux: 0.08, duree: 3}`.
 
 `simuler` écrit dans le dossier de sortie :
 - `periode-<tt>.json` : état complet de chaque période (sérialisation canonique) ;
 - `empreintes.txt` : empreinte SHA-256 de chaque état ;
-- `rapport.md` : synthèse budgétaire lisible ;
+- `rapport.md` : rapport lisible (budget, marché, canaux, capacité, R&D, comptes, indice) ;
+- `rapports.xlsx` : classeur des rapports (indice, comptes de résultat, marques, prêts, coupes, grand livre) ;
 - `manifeste.json` : toutes les entrées (registre, scénario, décisions, graine) et les empreintes.
 `rejouer` recalcule la partie à partir du seul manifeste et compare les empreintes.
 """
@@ -17,6 +20,7 @@ Une entreprise sans fichier reçoit le jeu par défaut (reconduction).
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from collections.abc import Mapping, Sequence
@@ -31,7 +35,9 @@ from ..engine import scenario as module_scenario
 from ..engine.canonique import json_canonique
 from ..engine.erreurs import ErreurMoteur
 from ..engine.etat import EtatPeriode
+from ..engine.modules.m08_finance import indice_final
 from ..engine.registre import Registre, chemin_registre_par_defaut
+from .excel import ecrire_classeur
 
 FORMAT_MANIFESTE = 1
 
@@ -39,10 +45,12 @@ FORMAT_MANIFESTE = 1
 # ----------------------------------------------------------------------------------------
 # Entrées
 # ----------------------------------------------------------------------------------------
-def lire_decisions(dossier: Path | None, nb_periodes: int) -> dict[int, dict[str, Any]]:
+def lire_decisions(dossier: Path | None, nb_periodes: int) -> tuple[dict[int, dict[str, Any]], dict[int, list[Any]]]:
+    """Décisions par période et par entreprise, et actions de console par période."""
     decisions: dict[int, dict[str, Any]] = {}
+    console: dict[int, list[Any]] = {}
     if dossier is None:
-        return decisions
+        return decisions, console
     if not dossier.is_dir():
         raise ErreurMoteur(f"dossier de décisions introuvable : {dossier}")
     for t in range(1, nb_periodes + 1):
@@ -51,11 +59,30 @@ def lire_decisions(dossier: Path | None, nb_periodes: int) -> dict[int, dict[str
             continue
         for fichier in sorted(sous.glob("*.yaml")):
             contenu = yaml.safe_load(fichier.read_text(encoding="utf-8"))
-            decisions.setdefault(t, {})[fichier.stem] = contenu if contenu is not None else {}
-    return decisions
+            if fichier.stem == "console":
+                if not isinstance(contenu, list):
+                    raise ErreurMoteur(f"{fichier} : une liste d'actions est attendue")
+                console[t] = contenu
+            else:
+                decisions.setdefault(t, {})[fichier.stem] = contenu if contenu is not None else {}
+    return decisions, console
 
 
-def executer(registre_texte: str, scenario_texte: str, graine: int, nb_periodes: int, decisions: Mapping[int, Mapping[str, Any]]) -> list[EtatPeriode]:
+@dataclasses.dataclass(frozen=True)
+class Partie:
+    scenario: Any
+    registre: Registre
+    etats: list[EtatPeriode]
+
+
+def executer(
+    registre_texte: str,
+    scenario_texte: str,
+    graine: int,
+    nb_periodes: int,
+    decisions: Mapping[int, Mapping[str, Any]],
+    console: Mapping[int, Sequence[Any]] | None = None,
+) -> Partie:
     base = Registre.depuis_texte(registre_texte)
     try:
         brut = yaml.safe_load(scenario_texte)
@@ -63,7 +90,7 @@ def executer(registre_texte: str, scenario_texte: str, graine: int, nb_periodes:
         raise ErreurMoteur(f"scénario illisible : {exc}") from exc
     scenario = module_scenario.depuis_dict(brut, base)
     registre = scenario.registre(base)
-    return pipeline.simuler_partie(scenario, registre, graine, nb_periodes, decisions)
+    return Partie(scenario, registre, pipeline.simuler_partie(scenario, registre, graine, nb_periodes, decisions, console))
 
 
 # ----------------------------------------------------------------------------------------
@@ -75,7 +102,7 @@ def euros(centimes: int) -> str:
     return f"{signe}{e:,}".replace(",", " ") + " €"
 
 
-def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
+def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int, final: Mapping[str, Mapping[str, Any]] | None = None) -> str:
     lignes = [
         f"# Rapport de simulation — {scenario_id}",
         "",
@@ -85,7 +112,7 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), distribution",
         "(couverture des canaux, force commerciale), choix des clients, capacité (plan, effet d'expérience, parc GPU",
         "et cloud, coûts de service), R&D et portefeuille (projets, achèvement, lancer, modifier, retirer),",
-        "chiffre d'affaires et contribution. Indice, études, coach et bots arrivent avec les incréments suivants.",
+        "comptes de résultat, prêts et indice. Études, coach et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -109,9 +136,21 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         lignes += _tableau_canaux(etat)
         lignes += _tableau_capacite(etat)
         lignes += _tableau_rd(etat)
+        lignes += _tableau_comptes(etat)
+        lignes += _tableau_indice(etat)
         depassements = [(f, v.depassement_force_commerciale) for f, v in sorted(etat.validations.items()) if v.depassement_force_commerciale]
         if depassements:
             lignes += ["", "Dépassements dus à la force commerciale (jamais coupée) : " + ", ".join(f"{f} {euros(d)}" for f, d in depassements) + "."]
+        lignes.append("")
+    if final:
+        lignes += [
+            f"## Indice final (période {etats[-1].periode})", "",
+            "Règle de fin de partie : dans la contribution du dernier tour, les dépenses de publicité, de force commerciale",
+            "et de R&D sont remplacées par leur moyenne sur les périodes précédentes.", "",
+            "| Entreprise | Indice final | Ajustement de la contribution |", "|---|---:|---:|",
+        ]
+        for f, v in sorted(final.items()):
+            lignes.append(f"| {f} | {v['indice']:.0f} | {euros(v['ajustement_contribution'])} |")
         lignes.append("")
     return "\n".join(lignes)
 
@@ -191,6 +230,35 @@ def _tableau_capacite(etat: EtatPeriode) -> list[str]:
     return lignes
 
 
+def _tableau_comptes(etat: EtatPeriode) -> list[str]:
+    """Compte de résultat de la division (M08 §4.2)."""
+    comptes = etat.sous_etat("finance").comptes
+    lignes = ["", "| Entreprise | Chiffre d'affaires | Contribution après marketing | R&D | Études | Recrutements | Capacité inutilisée | Intérêts | Exceptionnels | Contribution nette |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for f, cr in sorted(comptes.items()):
+        d = cr.division
+        lignes.append(
+            f"| {f} | {euros(d['chiffre_affaires'])} | {euros(d['contribution_apres_marketing'])} | {euros(d['rd'])} | "
+            f"{euros(d['etudes'])} | {euros(d['recrutement_licenciement'])} | {euros(d['capacite_inutilisee'])} | "
+            f"{euros(d['interets'])} | {euros(d['exceptionnels'])} | {euros(d['contribution_nette'])} |"
+        )
+    return lignes
+
+
+def _tableau_indice(etat: EtatPeriode) -> list[str]:
+    """Indice publié et ses composantes bornées (M08 §4.6)."""
+    fin = etat.sous_etat("finance")
+    if not fin.indice:
+        return []
+    lignes = ["", "| Entreprise | Indice | R1 Contribution | R2 Part en valeur | R3 Croissance | R4 Renouvellement |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for f in sorted(fin.indice):
+        r = fin.composantes_indice[f]
+        valeurs = " | ".join(f"{r[c]:.2f}".replace(".", ",") for c in ("contribution", "part_valeur", "croissance", "renouvellement"))
+        lignes.append(f"| {f} | {fin.indice[f]:.0f} | {valeurs} |")
+    return lignes
+
+
 STATUTS_PROJET = {"en_cours": "en cours", "acheve": "achevé", "abandonne": "abandonné"}
 
 
@@ -220,12 +288,15 @@ def _tableau_rd(etat: EtatPeriode) -> list[str]:
     return lignes
 
 
-def ecrire_sorties(sortie: Path, etats: Sequence[EtatPeriode], manifeste: Mapping[str, Any], scenario_id: str, graine: int) -> None:
+def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], scenario_id: str, graine: int) -> None:
+    etats = partie.etats
     sortie.mkdir(parents=True, exist_ok=True)
     for etat in etats:
         (sortie / f"periode-{etat.periode:02d}.json").write_text(json_canonique(etat) + "\n", encoding="utf-8")
     (sortie / "empreintes.txt").write_text("".join(f"{e.periode:02d} {e.empreinte()}\n" for e in etats), encoding="utf-8")
-    (sortie / "rapport.md").write_text(rapport(etats, scenario_id, graine), encoding="utf-8")
+    final = indice_final(partie.registre, partie.scenario, etats) if len(etats) > 1 else {}
+    (sortie / "rapport.md").write_text(rapport(etats, scenario_id, graine, final), encoding="utf-8")
+    ecrire_classeur(sortie / "rapports.xlsx", etats, final)
     (sortie / "manifeste.json").write_text(json.dumps(manifeste, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -235,8 +306,9 @@ def ecrire_sorties(sortie: Path, etats: Sequence[EtatPeriode], manifeste: Mappin
 def commande_simuler(args: argparse.Namespace) -> int:
     registre_texte = Path(args.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
     scenario_texte = Path(args.scenario).read_text(encoding="utf-8")
-    decisions = lire_decisions(Path(args.decisions) if args.decisions else None, args.periodes)
-    etats = executer(registre_texte, scenario_texte, args.graine, args.periodes, decisions)
+    decisions, console = lire_decisions(Path(args.decisions) if args.decisions else None, args.periodes)
+    partie = executer(registre_texte, scenario_texte, args.graine, args.periodes, decisions, console)
+    etats = partie.etats
     scenario_id = str((yaml.safe_load(scenario_texte).get("scenario") or {}).get("identifiant", "?"))
     manifeste = {
         "format": FORMAT_MANIFESTE,
@@ -246,9 +318,10 @@ def commande_simuler(args: argparse.Namespace) -> int:
         "registre": registre_texte,
         "scenario": scenario_texte,
         "decisions": {str(t): d for t, d in sorted(decisions.items())},
+        "console": {str(t): a for t, a in sorted(console.items())},
         "empreintes": {str(e.periode): e.empreinte() for e in etats},
     }
-    ecrire_sorties(Path(args.sortie), etats, manifeste, scenario_id, args.graine)
+    ecrire_sorties(Path(args.sortie), partie, manifeste, scenario_id, args.graine)
     print(f"{len(etats) - 1} période(s) simulée(s). Empreinte finale : {etats[-1].empreinte()}")
     print(f"Sorties : {args.sortie}")
     return 0
@@ -264,7 +337,8 @@ def commande_rejouer(args: argparse.Namespace) -> int:
     if m.get("moteur") != __version__:
         print(f"attention : manifeste produit par le moteur {m.get('moteur')}, rejoué avec {__version__}", file=sys.stderr)
     decisions = {int(t): d for t, d in m["decisions"].items()}
-    etats = executer(m["registre"], m["scenario"], m["graine"], m["periodes"], decisions)
+    console = {int(t): a for t, a in m.get("console", {}).items()}
+    etats = executer(m["registre"], m["scenario"], m["graine"], m["periodes"], decisions, console).etats
     ecarts = [
         (e.periode, m["empreintes"].get(str(e.periode)), e.empreinte())
         for e in etats

@@ -1,10 +1,10 @@
 """M08 — Finance, budget et indice.
 
-- Étape 0 (M08a) : jeu de décisions par défaut, écrêtage des prix (±30 %),
-  calcul des engagements couverts par le budget et coupes automatiques (§4.4).
-- Étape 11 (M08b) : écritures du grand livre, compte de résultat, budget de t+1 (§4.3).
-
-Prêts, indice et chiffre d'affaires arrivent avec les incréments E2 et E7.
+- Étape 0 (M08a) : jeu de décisions par défaut, contrôle (portefeuille, R&D, prix, anti-dumping,
+  investissement), budget de la période (prêts compris, §4.5), engagements et coupes automatiques (§4.4).
+- Étape 11 (M08b) : écritures du grand livre, compte de résultat par marque, par marché et pour la
+  division (§4.2), prêts, budget de t+1 (§4.3), indice de performance (§4.6).
+- `indice_final` : indice de fin de partie avec la règle anti-court-termisme (§4.6).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from ..decisions import normaliser, reconduction
 from ..decisions.schema import lire_portefeuille
 from ..erreurs import ErreurDecision
 from ..etat import (
+    CompteResultat,
     DecisionsAppliquees,
     EtatDistribution,
     EtatEnvironnement,
@@ -61,6 +62,77 @@ COMPTE_PAR_CATEGORIE = {
     "rd": gl.RD,
     "faisabilite": gl.RD,
 }
+
+
+# ----------------------------------------------------------------------------------------
+# §4.5 Prêts (actions de console)
+# ----------------------------------------------------------------------------------------
+def echeancier(principal: int, taux: float, duree: int, periode_octroi: int) -> list[dict[str, int]]:
+    """Échéancier en centimes : intérêts r·K en P, puis n annuités constantes de P+1 à P+n.
+
+    Le dernier principal solde exactement le capital restant dû (Σ principal = K).
+    """
+    lignes = [{"periode": periode_octroi, "interets": multiplier(principal, taux), "principal": 0}]
+    annuite = principal / duree if taux == 0 else principal * taux / (1.0 - (1.0 + taux) ** (-duree))
+    restant = principal
+    for k in range(1, duree + 1):
+        interets = multiplier(restant, taux)
+        rembourse = restant if k == duree else min(restant, round(annuite) - interets)
+        lignes.append({"periode": periode_octroi + k, "interets": interets, "principal": rembourse})
+        restant -= rembourse
+    return lignes
+
+
+def prets_accordes(actions: Sequence[Any], periode: int, entreprises: Sequence[str]) -> list[dict[str, Any]]:
+    """Prêts accordés par l'enseignant pour la période : {type: pret, entreprise, montant (€), taux, duree}."""
+    prets = []
+    for i, a in enumerate(actions):
+        if not isinstance(a, Mapping) or a.get("type") != "pret" or int(a.get("periode", periode)) != periode:
+            continue
+        chemin = f"console[{i}]"
+        if a.get("entreprise") not in entreprises:
+            raise ErreurDecision(f"{chemin}.entreprise", f"entreprise inconnue : {a.get('entreprise')!r}")
+        montant, taux, duree = a.get("montant"), a.get("taux"), a.get("duree")
+        if not isinstance(montant, (int, float)) or isinstance(montant, bool) or montant <= 0:
+            raise ErreurDecision(f"{chemin}.montant", "montant positif attendu (€)")
+        if not isinstance(taux, (int, float)) or isinstance(taux, bool) or not 0 <= taux < 1:
+            raise ErreurDecision(f"{chemin}.taux", "taux annuel entre 0 et 1 attendu")
+        if not isinstance(duree, int) or isinstance(duree, bool) or duree < 1:
+            raise ErreurDecision(f"{chemin}.duree", "durée entière d'au moins une période attendue")
+        k = en_centimes(montant)
+        prets.append({
+            "id": f"{a['entreprise']}-pret-{periode}-{i}",
+            "entreprise": a["entreprise"],
+            "principal": k,
+            "taux": float(taux),
+            "duree": duree,
+            "periode_octroi": periode,
+            "echeancier": echeancier(k, float(taux), duree, periode),
+        })
+    return prets
+
+
+def echeance(pret: Mapping[str, Any], periode: int) -> Mapping[str, int]:
+    return next((l for l in pret["echeancier"] if l["periode"] == periode), {"interets": 0, "principal": 0})
+
+
+def capital_restant(pret: Mapping[str, Any], periode: int) -> int:
+    """Capital restant dû à la fin de la période."""
+    if periode < pret["periode_octroi"]:
+        return 0
+    return pret["principal"] - sum(l["principal"] for l in pret["echeancier"] if l["periode"] <= periode)
+
+
+def budget_de_la_periode(budget_publie: int, prets: Sequence[Mapping[str, Any]], entreprise: str, periode: int) -> int:
+    """B_t = clip(β_B · CN_{t−1}) + principal des prêts accordés en t − principal remboursé en t (§4.3), ≥ 0."""
+    ajustement = 0
+    for p in prets:
+        if p["entreprise"] != entreprise:
+            continue
+        if p["periode_octroi"] == periode:
+            ajustement += p["principal"]
+        ajustement -= echeance(p, periode)["principal"]
+    return max(0, budget_publie + ajustement)
 
 
 # ----------------------------------------------------------------------------------------
@@ -309,6 +381,8 @@ def controler(ctx: Contexte) -> Sortie:
     ipc = env.ipc_suivant  # coûts de la période courante, publiés à la période précédente
     variation_max = registre.valeur("partie.max_variation_prix")
 
+    entreprises = sorted(e.id for e in ctx.scenario.entreprises)
+    prets = [*finance.prets, *prets_accordes(ctx.actions_console, ctx.periode, entreprises)]
     en_cours = {p.id for p in portefeuille.projets if p.statut == m06.EN_COURS}
     noms_marques: set[str] = set()
     noms_projets: set[str] = set()
@@ -334,7 +408,7 @@ def controler(ctx: Contexte) -> Sortie:
         _controler_investissement(registre, formulaires, ctx.periode, finance.chiffre_affaires.get(entreprise, 0), env.ipc_suivant)
         avant = totaux_par_entreprise(distribution.effectifs, {entreprise: sorted(marques)})[entreprise]
         lignes = calculer_engagements(formulaires, registre, ipc, avant)
-        budget = finance.budget_suivant[entreprise]
+        budget = budget_de_la_periode(finance.budget_suivant[entreprise], prets, entreprise, ctx.periode)
         lignes_apres, coupes, depassement = couper(lignes, budget)
         formulaires = appliquer_coupes_aux_formulaires(formulaires, lignes_apres)
         appliquees[entreprise] = DecisionsAppliquees(formulaires=figer(formulaires), engagements=tuple(lignes_apres))
@@ -405,39 +479,216 @@ def ecritures_portefeuille(periode: int, entreprise: str, portefeuille: EtatPort
     return ecritures
 
 
+def ecritures_prets(periode: int, entreprise: str, prets: Sequence[Mapping[str, Any]]) -> list[gl.Ecriture]:
+    """Octroi, intérêts (charge de la division) et remboursement du principal (§4.5)."""
+    ecritures: list[gl.Ecriture | None] = []
+    for p in prets:
+        if p["entreprise"] != entreprise:
+            continue
+        if p["periode_octroi"] == periode:
+            ecritures.append(gl.octroi_pret(periode, entreprise, p["principal"], f"octroi {p['id']}"))
+        e = echeance(p, periode)
+        ecritures.append(gl.charge(periode, entreprise, gl.INTERETS, e["interets"], "M08", f"intérêts {p['id']}"))
+        ecritures.append(gl.remboursement_pret(periode, entreprise, e["principal"], f"remboursement {p['id']}"))
+    return [e for e in ecritures if e is not None]
+
+
+def compte_d_engagement(ligne: LigneEngagement, formulaires: Mapping[str, Any]) -> str:
+    """Compte de charge d'une ligne d'engagement ; l'initiative « réussite client » est un coût de service (§4.2)."""
+    # les coupes retirent les initiatives de la dernière à la première : celles qui restent gardent leur rang
+    initiatives = formulaires["initiatives"]
+    if ligne.categorie == "initiative" and ligne.ordre < len(initiatives) and initiatives[ligne.ordre]["type"] == "reussite_client":
+        return gl.COUT_SERVICE
+    return COMPTE_PAR_CATEGORIE[ligne.categorie]
+
+
+def ventes_au_prix_client(registre: Registre, marques: Sequence[str], marche: Any, prix: Mapping[str, float]) -> int:
+    """Σ_{b,s,c} Q · p_b (1 − δ_c) en centimes : chiffre d'affaires « marché », base des parts en valeur."""
+    canaux = registre.groupe("m04.canaux")
+    total = 0
+    for b in sorted(marques):
+        for canal, remise in sorted((c, d["remise"]) for c, d in canaux.items()):
+            q = sum(v.get(canal, 0.0) for _s, v in sorted(marche.ventes.get(b, {}).items()))
+            total += en_centimes(q * prix[b] * (1.0 - remise))
+    return total
+
+
+def chiffre_affaires_initial(portefeuille: EtatPortefeuille, marche: Any, distribution: EtatDistribution) -> dict[str, int]:
+    """CA de la période 0 par entreprise (centimes), à l'équilibre initial : base de la croissance (R3)."""
+    ca: dict[str, int] = {}
+    for m in portefeuille.actives():
+        ventes = marche.ventes.get(m.id, {})
+        for canal, pn in sorted(distribution.prix_nets.get(m.id, {}).items()):
+            sieges = sum(v.get(canal, 0.0) for _s, v in sorted(ventes.items()))
+            ca[m.entreprise] = ca.get(m.entreprise, 0) + en_centimes(sieges * pn)
+    return ca
+
+
+# ----------------------------------------------------------------------------------------
+# §4.6 Indice de performance
+# ----------------------------------------------------------------------------------------
+COMPOSANTES = ("contribution", "part_valeur", "croissance", "renouvellement")
+
+
+def contribution_de_reference(registre: Registre, scenario: Any) -> int:
+    """CN^ref en t = 0 (centimes) : valeur du registre si elle est fixée, sinon contribution implicite du budget
+    initial moyen (B_1 = β_B · CN_0, Markstrat)."""
+    v = registre.valeur("m08.indice.cn_ref", None)
+    if v is not None:
+        return en_centimes(v)
+    budgets = list(scenario.budget_initial.values())
+    return en_centimes(sum(budgets) / len(budgets) / float(registre.valeur("m08.part_budget")))
+
+
+def composantes_brutes(
+    registre: Registre,
+    periode: int,
+    cn_moyenne: int,
+    cn_ref_indexee: int,
+    ventes_valeur: int,
+    ventes_valeur_totales: int,
+    nb_entreprises: int,
+    ca: int,
+    ca_reference: int,
+    ca_renouvele: int,
+) -> dict[str, float]:
+    """R1 à R4 avant bornes (§4.6)."""
+    g = float(registre.valeur("m08.indice.croissance_ref"))
+    part_ref = float(registre.valeur("m08.indice.part_renouvellement_ref"))
+    r_max = float(registre.valeur("m08.indice.r_max"))
+    if ca_reference > 0:
+        croissance = ca / (ca_reference * (1.0 + g) ** periode)
+    else:
+        croissance = r_max if ca > 0 else 0.0
+    return {
+        "contribution": cn_moyenne / cn_ref_indexee if cn_ref_indexee else 0.0,
+        "part_valeur": (ventes_valeur / ventes_valeur_totales) * nb_entreprises if ventes_valeur_totales else 0.0,
+        "croissance": croissance,
+        "renouvellement": (ca_renouvele / ca) / part_ref if ca > 0 else 0.0,
+    }
+
+
+def indice(registre: Registre, composantes: Mapping[str, float]) -> tuple[float, dict[str, float]]:
+    """Indice = 1 000 · Σ_c w_c · clip(R_c, R_min, R_max) ; renvoie (indice, composantes bornées)."""
+    poids = registre.valeur("m08.indice.poids")
+    r_min, r_max = float(registre.valeur("m08.indice.r_min")), float(registre.valeur("m08.indice.r_max"))
+    bornees = {c: min(max(float(composantes[c]), r_min), r_max) for c in COMPOSANTES}
+    return 1000.0 * sum(float(poids[c]) * bornees[c] for c in COMPOSANTES), bornees
+
+
+def ca_renouvele(registre: Registre, periode: int, portefeuille: EtatPortefeuille, comptes: CompteResultat, entreprise: str) -> int:
+    """CA des marques lancées ou modifiées en cours de partie depuis moins de `horizon` périodes."""
+    horizon = int(registre.valeur("m08.indice.horizon_renouvellement"))
+    total = 0
+    for m in portefeuille.actives(entreprise):
+        derniere = max(m.periode_lancement, m.periode_modification or 0)
+        if derniere >= 1 and periode - derniere < horizon:
+            total += comptes.par_marque.get(m.id, {}).get("chiffre_affaires", 0)
+    return total
+
+
 def comptabiliser(ctx: Contexte) -> Sortie:
+    registre = ctx.registre
     env: EtatEnvironnement = ctx.courant("env")
     portefeuille: EtatPortefeuille = ctx.courant("portefeuille")
     prec_fin: EtatFinance = ctx.precedent.sous_etat("finance")
     ecritures = []
-    ca, cn, comptes, budgets_suivants = {}, {}, {}, {}
+    ca, cn, comptes, budgets_suivants, budgets_courants, valeur = {}, {}, {}, {}, {}, {}
     marche = ctx.courant("marche")
     distribution = ctx.courant("distribution")
     capacite = ctx.courant("capacite")
+    entreprises = sorted(ctx.decisions)
+    prets = (*prec_fin.prets, *(figer(p) for p in prets_accordes(ctx.actions_console, ctx.periode, entreprises)))
+    marches = {m.id: m.marche for m in portefeuille.marques}
     for entreprise, decisions in sorted(ctx.decisions.items()):
         propres = list(ecritures_chiffre_affaires(ctx.periode, entreprise, portefeuille, marche, distribution))
         propres += ecritures_capacite(ctx.periode, entreprise, portefeuille, capacite)
         propres += ecritures_portefeuille(ctx.periode, entreprise, portefeuille)
+        propres += ecritures_prets(ctx.periode, entreprise, prets)
         for ligne in decisions.engagements:
+            compte = compte_d_engagement(ligne, decisions.formulaires)
             e = gl.charge(
-                ctx.periode, entreprise, COMPTE_PAR_CATEGORIE[ligne.categorie], ligne.montant, "M08",
-                f"{ligne.categorie} {ligne.ref}", ligne.marque if COMPTE_PAR_CATEGORIE[ligne.categorie] in gl.COMPTES_DE_MARQUE else None,
+                ctx.periode, entreprise, compte, ligne.montant, "M08",
+                f"{ligne.categorie} {ligne.ref}", ligne.marque if compte in gl.COMPTES_DE_MARQUE else None,
             )
             if e is not None:
                 propres.append(e)
         gl.verifier_equilibre(propres)
-        marques = [m.id for m in portefeuille.actives(entreprise)]
-        cr = gl.compte_de_resultat(propres, entreprise, marques)
+        actives = [m.id for m in portefeuille.actives(entreprise)]
+        cr = gl.compte_de_resultat(propres, entreprise, actives, marches)
         comptes[entreprise] = cr
         ca[entreprise] = cr.division["chiffre_affaires"]
         cn[entreprise] = cr.division["contribution_nette"]
-        budgets_suivants[entreprise] = budget_suivant(cn[entreprise], ctx.registre, env.ipc_suivant)
+        budgets_suivants[entreprise] = budget_suivant(cn[entreprise], registre, env.ipc_suivant)
+        budgets_courants[entreprise] = budget_de_la_periode(prec_fin.budget_suivant[entreprise], prets, entreprise, ctx.periode)
+        prix = {b: mix["prix"] for b, mix in decisions.formulaires["mix"].items()}
+        valeur[entreprise] = ventes_au_prix_client(registre, actives, marche, prix)
         ecritures.extend(propres)
+
+    # Indice (§4.6)
+    cn_cumulee = {f: prec_fin.cn_cumulee.get(f, 0) + cn[f] for f in entreprises}
+    cn_ref = multiplier(contribution_de_reference(registre, ctx.scenario), env.ipc)
+    total_valeur = sum(valeur.values())
+    indices, composantes = {}, {}
+    for f in entreprises:
+        brutes = composantes_brutes(
+            registre, ctx.periode, round(cn_cumulee[f] / ctx.periode), cn_ref, valeur[f], total_valeur, len(entreprises),
+            ca[f], prec_fin.ca_reference.get(f, 0), ca_renouvele(registre, ctx.periode, portefeuille, comptes[f], f),
+        )
+        indices[f], composantes[f] = indice(registre, brutes)
+
     finance = EtatFinance(
         chiffre_affaires=figer(ca),
         contribution_nette=figer(cn),
         comptes=figer(comptes),
-        budget_courant=figer(dict(prec_fin.budget_suivant)),
+        budget_courant=figer(budgets_courants),
         budget_suivant=figer(budgets_suivants),
+        ventes_valeur=figer(valeur),
+        ca_reference=prec_fin.ca_reference,
+        cn_cumulee=figer(cn_cumulee),
+        indice=figer(indices),
+        composantes_indice=figer(composantes),
+        prets=tuple(prets),
     )
     return Sortie(sous_etats={"finance": finance}, ecritures=tuple(ecritures))
+
+
+# ----------------------------------------------------------------------------------------
+# Indice de fin de partie (règle anti-court-termisme, §4.6)
+# ----------------------------------------------------------------------------------------
+COMPTES_INVESTISSEMENT = (gl.PUBLICITE_MEDIA, gl.RECHERCHE_PUB, gl.FORCE_COMMERCIALE, gl.RD)
+
+
+def depenses_d_investissement(etat: Any, entreprise: str) -> int:
+    """Publicité (média + recherche), force commerciale et R&D de la période (centimes), lues au grand livre."""
+    return sum(e.montant for e in etat.ecritures if e.entreprise == entreprise and e.debit in COMPTES_INVESTISSEMENT)
+
+
+def indice_final(registre: Registre, scenario: Any, etats: Sequence[Any]) -> dict[str, dict[str, Any]]:
+    """Indice de la dernière période, avec R1 recalculé : dans la contribution du dernier tour, les dépenses
+    de publicité, de force commerciale et de R&D sont remplacées par leur moyenne sur les périodes précédentes
+    (au plus `fin_de_partie_moyenne`). Couper ces investissements au dernier tour ne rapporte donc rien."""
+    fin = etats[-1]
+    t = fin.periode
+    finance = fin.sous_etat("finance")
+    n = int(registre.valeur("m08.indice.fin_de_partie_moyenne"))
+    precedents = [e for e in etats if 1 <= e.periode < t][-n:]
+    cn_ref = multiplier(contribution_de_reference(registre, scenario), fin.sous_etat("env").ipc)
+    portefeuille = fin.sous_etat("portefeuille")
+    entreprises = sorted(finance.contribution_nette)
+    total_valeur = sum(finance.ventes_valeur.values())
+    sortie = {}
+    for f in entreprises:
+        ajustement = 0
+        if precedents:
+            moyenne = round(sum(depenses_d_investissement(e, f) for e in precedents) / len(precedents))
+            ajustement = depenses_d_investissement(fin, f) - moyenne
+        cumul = finance.cn_cumulee[f] + ajustement
+        brutes = composantes_brutes(
+            registre, t, round(cumul / t), cn_ref, finance.ventes_valeur[f], total_valeur, len(entreprises),
+            finance.chiffre_affaires[f], finance.ca_reference.get(f, 0),
+            ca_renouvele(registre, t, portefeuille, finance.comptes[f], f),
+        )
+        valeur, bornees = indice(registre, brutes)
+        sortie[f] = {"indice": valeur, "composantes": bornees, "ajustement_contribution": ajustement}
+    return sortie

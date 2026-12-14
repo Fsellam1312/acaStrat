@@ -219,6 +219,7 @@ class CompteResultat:
 
     par_marque: Mapping[str, Mapping[str, int]] = champ(PRIVE)
     division: Mapping[str, int] = champ(PRIVE)
+    par_marche: Mapping[str, Mapping[str, int]] = champ(PRIVE, default_factory=dict)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -229,7 +230,13 @@ class EtatFinance:
     contribution_nette: Mapping[str, int] = champ(PUBLIC)  # entreprise -> CN (centimes)
     comptes: Mapping[str, CompteResultat] = champ(PRIVE)
     budget_courant: Mapping[str, int] = champ(PRIVE)  # B_t
-    budget_suivant: Mapping[str, int] = champ(PRIVE)  # B_{t+1}
+    budget_suivant: Mapping[str, int] = champ(PRIVE)  # B_{t+1} hors prêts (clip(β_B · CN))
+    ventes_valeur: Mapping[str, int] = champ(PUBLIC, default_factory=dict)  # ventes au prix client p (1 − δ_c), centimes
+    ca_reference: Mapping[str, int] = champ(PUBLIC, default_factory=dict)  # CA_{f,0} (centimes), base de R3
+    cn_cumulee: Mapping[str, int] = champ(PUBLIC, default_factory=dict)  # Σ CN depuis t = 1 (centimes), base de R1
+    indice: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # indice de performance (§4.6)
+    composantes_indice: Mapping[str, Mapping[str, float]] = champ(PUBLIC, default_factory=dict)  # R1…R4 bornées
+    prets: tuple[Mapping[str, Any], ...] = champ(PRIVE, default=())  # prêts accordés, avec leur échéancier
 
 
 SOUS_ETATS_CLASSES = (

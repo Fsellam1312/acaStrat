@@ -302,7 +302,7 @@ m08:
     r_min:             {classe: S, valeur: -0.5, statut: fixe}
     r_max:             {classe: S, valeur: 3.0, statut: fixe}
     croissance_ref:    {sym: "g^ref", desc: "croissance de référence du CA", classe: S, valeur: null, statut: a_calibrer}
-    cn_ref:            {sym: "CN^ref", desc: "contribution d'une entreprise moyenne en t = 0 (indexée)", classe: D}
+    cn_ref:            {sym: "CN^ref", desc: "contribution d'une entreprise moyenne en t = 0 (indexée) ; à défaut, budget initial moyen / β_B (M08 §4.7)", classe: D, unite: "€"}
     horizon_renouvellement: {desc: "ancienneté maximale d'une marque « renouvelée »", classe: S, unite: periodes, valeur: 3, statut: fixe}
     part_renouvellement_ref: {desc: "part du CA renouvelé qui donne R4 = 1", classe: S, valeur: 0.5, statut: indicatif}
     fin_de_partie_moyenne: {desc: "périodes de la moyenne qui remplace les dépenses du dernier tour", classe: S, valeur: 3, statut: fixe}
