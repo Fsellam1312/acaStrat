@@ -32,16 +32,16 @@ La lecture du manuel public de Markstrat (édition 2023) et le nouveau choix d'u
 
 ## C. Arbre des questions
 
-Statut : `ouvert` / `tranché`. Les recommandations sont les miennes ; la décision vous appartient.
+**Toutes les questions Q1 à Q23 sont tranchées au 2026-12-14** : voir la section D, qui fait foi. Les tableaux ci-dessous ne conservent que l'historique des recommandations initiales.
 
 ### Niveau 1 — Fondations (dont tout le reste dépend)
 
 | Q | Question | Recommandation | Statut |
 |---|---|---|---|
-| Q1 | Modèle économique de l'entreprise : centre de profit façon Markstrat ou entreprise autonome ? | **Centre de profit façon Markstrat** (budget = % de la contribution précédente, plancher et plafond, prêts accordés par l'enseignant, compte de résultat jusqu'à la contribution nette, indice boursier composite). On abandonne le bilan et le DCF en V1 et on les garde comme module « Executive » ultérieur. | ouvert |
-| Q2 | Modèle d'achat : achat annuel (Markstrat) ou base d'abonnés avec churn ? | **Licence annuelle re-décidée chaque période** : chaque client choisit chaque année parmi les offres, avec un **terme d'inertie ou de coût de changement** pour les clients existants. Cela garde la mécanique Markstrat tout en restant crédible pour un abonnement annuel. | ouvert |
-| Q3 | Marchés indépendants (Markstrat) ou substitution partielle ? | **Indépendants en V1**, avec une justification dans l'univers : besoins et acheteurs différents (grand public et métiers d'un côté, équipes de développement de l'autre). On garde une substitution paramétrable désactivée par défaut. | ouvert |
-| Q4 | Noms des deux catégories | Voir les propositions dans la conversation. | ouvert |
+| Q1 | Modèle économique de l'entreprise : centre de profit façon Markstrat ou entreprise autonome ? | **Centre de profit façon Markstrat** (budget = % de la contribution précédente, plancher et plafond, prêts accordés par l'enseignant, compte de résultat jusqu'à la contribution nette, indice boursier composite). On abandonne le bilan et le DCF en V1 et on les garde comme module « Executive » ultérieur. | tranché |
+| Q2 | Modèle d'achat : achat annuel (Markstrat) ou base d'abonnés avec churn ? | **Licence annuelle re-décidée chaque période** : chaque client choisit chaque année parmi les offres, avec un **terme d'inertie ou de coût de changement** pour les clients existants. Cela garde la mécanique Markstrat tout en restant crédible pour un abonnement annuel. | tranché |
+| Q3 | Marchés indépendants (Markstrat) ou substitution partielle ? | **Indépendants en V1**, avec une justification dans l'univers : besoins et acheteurs différents (grand public et métiers d'un côté, équipes de développement de l'autre). On garde une substitution paramétrable désactivée par défaut. | tranché |
+| Q4 | Noms des deux catégories | Voir les propositions dans la conversation. | tranché |
 
 ### Niveau 2 — Transposition des mécanismes (dépend de Q1–Q3)
 
@@ -71,4 +71,50 @@ Statut : `ouvert` / `tranché`. Les recommandations sont les miennes ; la décis
 
 ## D. Réponses consignées
 
-*(rempli au fil de l'interrogatoire)*
+| Q | Réponse | Conséquences |
+|---|---|---|
+| Q1 | **Centre de profit façon Markstrat.** | D3 confirmé. D6 révisé : compte de résultat jusqu'à la contribution nette (le grand livre en partie double reste en interne pour la cohérence). D8 révisé : indice boursier composite propre. Bilan et DCF passent dans un futur module Executive. |
+| Q2 | **Licence annuelle re-décidée chaque période**, avec coût de changement. | Unité de vente = siège-année. Pas de stock d'abonnés en V1. |
+| Q3 | **Marchés indépendants.** | Substitution paramétrable, désactivée par défaut. |
+| Q4 | **Dialoq** (assistants conversationnels, marché établi) et **Codeq** (assistants de code, marché émergent). | Vérification de marques à faire avant toute diffusion publique. |
+| Q5 | **Segments Dialoq mixtes B2C/B2B** : Grand public, Étudiants, Indépendants et créateurs, PME, Grands comptes. | Unité = siège-année ; les entreprises achètent des sièges. Codeq : segments par ordre d'adoption (à nommer sans reprendre ceux de Markstrat). |
+| Q6a | **Dialoq** : Profondeur de raisonnement (1–10, idéal intérieur), Ton (1–10, nominal), Prudence / modération (1–10, idéal intérieur), Mémoire de contexte (8–1 000 k tokens, monotone et coûteuse), **Sécurité des données** (1–10, monotone, coûteuse, seuil réglementaire possible). Coût de base ≥ 40. | Ajout de la sécurité à votre demande ; elle remplace Intégrations, qui reste un attribut de Codeq. |
+| Q6b | **Codeq** : Autonomie (1–10, idéal intérieur), Précision (20–90 %, monotone et coûteuse), Intégrations (3–40), Vitesse (1–10, idéal intérieur), Conformité / sécurité (1–10, coût croissant, seuil réglementaire possible). Coût de base ≥ 60. | La conformité joue le rôle de l'empreinte carbone de Markstrat. |
+| Q7 | **Hybride cloud + parc GPU propre.** Cloud : réservation à ±20 %, disponible dans l'année, plus cher, capacité inutilisée payée mais non stockable. Parc propre : acheté, livré en t+1, amorti sur 3 ans, avec une charge de capital au taux du groupe ; il devient obsolète quand une nouvelle génération de GPU fait baisser le coût du cloud. | Écart volontaire par rapport à Markstrat, introduit à votre demande. Le capex est financé par le groupe, hors budget marketing ; amortissement et charge de capital réduisent la contribution, donc le budget suivant. Ajoute les arbitrages make or buy, surcapacité et obsolescence technologique. Nouvelle question Q21 (mutualisation). |
+| Q8 | **4 canaux** : Direct web/app (≈ 10 % de frais), Magasins d'applications (≈ 30 % de commission), Vente grands comptes (ETP dédiés), Intégrateurs et places de marché cloud (≈ 20 % de marge, couverture par la force commerciale). | Valeurs à calibrer. |
+| Q21 | **Parc GPU commun aux deux marchés, plan de capacité par marque.** Chaque marque est servie d'abord par le parc propre, puis par le cloud. | Synergie entre marchés : le parc acheté pour Dialoq abaisse le coût d'entrée sur Codeq. Règle d'allocation du parc entre marques à spécifier (au prorata des plans, ou ordre de priorité décidé par l'équipe). |
+| Q10 | **Rythme rapide mais borné.** Les idéaux dérivent et les coûts baissent plus vite que dans Markstrat, sans dépasser des bornes, de façon régulière et prévisible par les études. | Choix de game design documenté ; un produit non mis à jour devient obsolète en 2 à 3 ans. |
+| Q11 | **Effets de réseau exclus en V1.** Seul le bouche-à-oreille, retardé d'un an et plafonné, joue sur Codeq (les premiers adoptants influencent les suivants). | Module borné possible en V2. |
+| Q13/Q14 | **Pas annuel ; digital au niveau de Markstrat Digital** : répartition par catégorie de média et par segment, plus un menu d'initiatives. | Le digital structurel (enchères, SEO, attribution, MMM) devient un module V2, dont les points d'extension sont prévus dès la V1. D4 révisé : pas de pas mensuel en V1. |
+| Q16 | **Prix à point idéal asymétrique + plafond de disposition à payer.** | Les élasticités émergentes sont validées contre la littérature (Bijmolt et al. 2005). |
+| Q17 | **Indice composite propre, formule publiée**, pondérations paramétrables par l'enseignant (contribution nette cumulée, croissance, part de marché, rentabilité du capital GPU). | Distinct de la note académique. |
+| Q18 | **Pas de rôles imposés** ; verrou par formulaire, historique des modifications, soumission finale explicite. | Rôles possibles en V2. D9 révisé. |
+| Q19 | **Scénario de référence : 5 entreprises** (4 à 6 configurables, bots pour les places libres), **2 marques Dialoq chacune**, positions différenciées, mode « départ identique » disponible, **8 tours**. Codeq ouvert en R&D dès le départ, sans marque. | D7 révisé : de 4 à 6 entreprises au lieu de 3 à 8. |
+| Q12 | **Événements annoncés à l'avance dans le scénario** (réglementation IA avec seuil de sécurité ou de conformité, nouvelle génération de GPU, montée des alternatives gratuites), **plus déclenchement depuis la console enseignant**, avec un préavis d'au moins un tour pour les chocs structurels. | Aucun choc imprévisible par défaut. |
+| Q20 | **Noms de marque libres** (unicité contrôlée), badge entreprise et pastille de marché affichés automatiquement. Projets R&D = « versions de modèle » nommées librement, avec un identifiant système. | Aucune reprise de la convention de Markstrat. |
+| Q22 | **Segments Codeq** : Pionniers (*hackers* ; autonomie maximale, prix secondaire), Startups tech (vitesse, rapport qualité-prix), Équipes d'entreprise (conformité, intégrations, contrôle), avec une dynamique de diffusion des premiers vers les suivants. | Noms définitifs à valider dans le GDD. |
+| Q23 | **Les 14 types d'études transposés en V1**, plus l'étude de faisabilité R&D (exacte mais lente), l'estimation R&D immédiate (biaisée) et des retours automatiques d'un « coach » masquables par l'enseignant. | Chaque étude est une procédure statistique sur un échantillon de la population simulée. |
+| Q9 | **Freemium exclu en V1.** Les alternatives gratuites sont modélisées comme une **option extérieure** dont l'attrait évolue. | Le modèle de choix doit intégrer cette option extérieure (déjà prévue par B12). |
+
+## E. Décisions techniques tranchées par l'architecte (cohérence interne)
+
+| Réf. | Décision | Raison |
+|---|---|---|
+| T1 | **Option de non-achat** dans le modèle de choix, qui inclut l'attrait des alternatives gratuites (Q9). | Sans elle, la taille du marché ne réagit ni au prix ni à la qualité (B12). |
+| T2 | Le **coût de base** d'une version de modèle devient une **intensité de calcul par siège-année** (heures GPU). Le coût unitaire est cette intensité × le coût du calcul, qui provient du parc propre puis du cloud. | Relie proprement la R&D (Q6), la capacité (Q7, Q21) et la marge. Plus de raisonnement ou de mémoire demande plus de calcul : c'est l'arbitrage coût/attrait. |
+| T3 | Le **projet de réduction de coût** de Markstrat devient une **optimisation ou distillation** : mêmes attributs, intensité de calcul plus faible, budget R&D d'autant plus élevé que l'écart à l'intensité minimale est faible. | Transposition directe. |
+| T4 | La **courbe d'expérience** s'applique à l'intensité de calcul selon les sièges cumulés servis par la marque. Le **progrès exogène** (nouvelle génération de GPU) s'applique au coût du calcul. | Sépare l'apprentissage propre à l'entreprise du progrès de l'industrie (Q10). |
+| T5 | Modèle de choix : utilité = −distance pondérée au point idéal dans l'espace perçu (prix compris, Q16) + inertie pour les clients de l'an passé (Q2) ; logit avec hétérogénéité intra-segment (population synthétique pondérée) ; filtres notoriété × couverture de distribution × capacité. | Reproduit les propriétés observables de Markstrat (B4). |
+| T6 | Aucune rétroaction intra-période. Les boucles (budget = % de la contribution, bouche-à-oreille, notoriété) passent par t+1 et sont bornées. | Stabilité. |
+
+## F. Points de spécification restant à concevoir (pas des décisions de principe)
+
+1. Règle d'allocation du parc GPU entre marques : au prorata des plans, ou priorité fixée par l'équipe.
+2. Formule exacte et pondérations par défaut de l'indice composite (Q17).
+3. Fonctions perception = f(caractéristiques) et nombre d'axes de la carte MDS par marché (Markstrat : 3 axes pour son marché établi).
+4. Règles de repositionnement publicitaire : au plus 2 dimensions, effet borné et décroissant avec la notoriété, part de voix.
+5. Mécanique de couverture de distribution en fonction de la force commerciale et de la publicité, par canal.
+6. Catalogue des initiatives marketing et digitales (Q14) et leurs effets sur le funnel.
+7. Valeurs du scénario de référence : tailles et croissance des segments, points idéaux, dérives, coûts, budgets.
+8. Spécification des bots concurrents : archétypes, et restriction aux mêmes informations que les équipes humaines.
+
