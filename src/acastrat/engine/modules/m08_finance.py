@@ -1,0 +1,296 @@
+"""M08 — Finance, budget et indice.
+
+- Étape 0 (M08a) : jeu de décisions par défaut, écrêtage des prix (±30 %),
+  calcul des engagements couverts par le budget et coupes automatiques (§4.4).
+- Étape 11 (M08b) : écritures du grand livre, compte de résultat, budget de t+1 (§4.3).
+
+Prêts, indice et chiffre d'affaires arrivent avec les incréments E2 et E7.
+"""
+
+from __future__ import annotations
+
+import copy
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from .. import grand_livre as gl
+from ..decisions import normaliser, reconduction
+from ..etat import (
+    DecisionsAppliquees,
+    EtatDistribution,
+    EtatEnvironnement,
+    EtatFinance,
+    EtatPortefeuille,
+    LigneEngagement,
+    RapportValidation,
+    figer,
+)
+from ..monnaie import en_centimes, en_euros, multiplier, repartir
+from ..registre import Registre
+from .contexte import Contexte, Sortie
+from .m04_distribution import CANAUX_ETP, totaux_par_entreprise
+
+# Ordre des coupes (M08 §4.4). « prorata » : au prorata entre lignes ;
+# « dernier_dabord » : lignes entières, de la dernière saisie à la première.
+ORDRE_COUPES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("media",), "prorata"),
+    (("recherche_pub",), "prorata"),
+    (("budget_app", "budget_direct"), "prorata"),
+    (("initiative",), "dernier_dabord"),
+    (("etude",), "dernier_dabord"),
+    (("rd",), "prorata"),
+    (("faisabilite",), "dernier_dabord"),
+)
+NON_COUPABLES = frozenset({"force_commerciale", "recrutement"})
+
+COMPTE_PAR_CATEGORIE = {
+    "media": gl.PUBLICITE_MEDIA,
+    "recherche_pub": gl.RECHERCHE_PUB,
+    "budget_app": gl.BUDGET_APP,
+    "budget_direct": gl.BUDGET_DIRECT,
+    "force_commerciale": gl.FORCE_COMMERCIALE,
+    "initiative": gl.INITIATIVES,
+    "recrutement": gl.RECRUTEMENT,
+    "etude": gl.ETUDES,
+    "rd": gl.RD,
+    "faisabilite": gl.RD,
+}
+
+
+# ----------------------------------------------------------------------------------------
+# Engagements
+# ----------------------------------------------------------------------------------------
+def _cout_indexe(euros: float, ipc: float) -> int:
+    return multiplier(en_centimes(euros), ipc)
+
+
+def _prix_etude(registre: Registre, type_etude: str, marche: str) -> float:
+    prix = registre.valeur("m09.prix_etudes")
+    p = prix[type_etude]
+    return float(p[marche] if isinstance(p, Mapping) else p)
+
+
+def calculer_engagements(
+    formulaires: Mapping[str, Any],
+    registre: Registre,
+    ipc: float,
+    effectifs_avant: Mapping[str, int],
+) -> list[LigneEngagement]:
+    """Lignes de dépenses couvertes par le budget, en centimes, dans un ordre déterministe.
+
+    `effectifs_avant` : ETP de l'entreprise par canal à la fin de la période précédente.
+    """
+    lignes: list[LigneEngagement] = []
+    cout_etp = registre.valeur("m04.cout_etp")
+    for marque, mix in sorted(formulaires["mix"].items()):
+        budget = en_centimes(mix["pub"]["budget"])
+        recherche = multiplier(budget, mix["pub"]["part_recherche"])
+        lignes.append(LigneEngagement("media", marque, marque, budget - recherche, 0))
+        lignes.append(LigneEngagement("recherche_pub", marque, marque, recherche, 0))
+    apres = {canal: 0 for canal in CANAUX_ETP}
+    for marque, fc in sorted(formulaires["force_commerciale"].items()):
+        cout = sum(fc[cle] * _cout_indexe(cout_etp[canal], ipc) for canal, cle in CANAUX_ETP.items())
+        for canal, cle in CANAUX_ETP.items():
+            apres[canal] += fc[cle]
+        lignes.append(LigneEngagement("force_commerciale", marque, marque, cout, 0))
+        lignes.append(LigneEngagement("budget_app", marque, marque, en_centimes(fc["budget_app"]), 0))
+        lignes.append(LigneEngagement("budget_direct", marque, marque, en_centimes(fc["budget_direct"]), 0))
+    h = registre.valeur("m04.cout_recrutement")
+    l_ = registre.valeur("m04.cout_licenciement")
+    recrutement = 0
+    for canal in CANAUX_ETP:
+        delta = apres[canal] - effectifs_avant.get(canal, 0)
+        cout_annuel = _cout_indexe(cout_etp[canal], ipc)
+        if delta > 0:
+            recrutement += multiplier(delta * cout_annuel, h)
+        elif delta < 0:
+            recrutement += multiplier(-delta * cout_annuel, l_)
+    lignes.append(LigneEngagement("recrutement", "division", None, recrutement, 0))
+
+    couts_initiatives = registre.valeur("m03.initiatives.couts")
+    for i, ini in enumerate(formulaires["initiatives"]):
+        c = couts_initiatives[ini["type"]]
+        if "par_siege" in c:
+            montant = multiplier(_cout_indexe(c["par_siege"], ipc), formulaires["mix"][ini["marque"]]["plan_capacite"])
+        else:
+            montant = _cout_indexe(c["fixe"], ipc)
+        lignes.append(LigneEngagement("initiative", f"initiative:{i}", ini["marque"], montant, i))
+
+    facteur_renforce = registre.valeur("m09.echantillon_renforce")["cout"]
+    for i, et in enumerate(formulaires["etudes"]):
+        montant = _cout_indexe(_prix_etude(registre, et["type"], et["marche"]), ipc)
+        if et["renforce"]:
+            montant = multiplier(montant, facteur_renforce)
+        lignes.append(LigneEngagement("etude", f"etude:{i}", None, montant, i))
+
+    cout_faisabilite = registre.valeur("m06.cout_faisabilite")
+    for i, p in enumerate(formulaires["rd"]):
+        lignes.append(LigneEngagement("rd", f"rd:{p['projet']}", None, en_centimes(p["budget"]), i))
+        if p["faisabilite"]:
+            lignes.append(LigneEngagement("faisabilite", f"faisabilite:{p['projet']}", None, _cout_indexe(cout_faisabilite, ipc), i))
+    return lignes
+
+
+# ----------------------------------------------------------------------------------------
+# Coupes automatiques
+# ----------------------------------------------------------------------------------------
+def couper(lignes: Sequence[LigneEngagement], budget: int) -> tuple[list[LigneEngagement], list[dict[str, Any]], int]:
+    """Applique les coupes de M08 §4.4.
+
+    Renvoie (lignes après coupes, coupes effectuées, dépassement dû à la seule force commerciale).
+    La force commerciale et les recrutements ne sont jamais coupés.
+    """
+    montants = [l.montant for l in lignes]
+    total = sum(montants)
+    excedent = total - budget
+    coupes: list[dict[str, Any]] = []
+    if excedent > 0:
+        for categories, mode in ORDRE_COUPES:
+            if excedent <= 0:
+                break
+            indices = [i for i, l in enumerate(lignes) if l.categorie in categories and montants[i] > 0]
+            if not indices:
+                continue
+            if mode == "prorata":
+                disponible = sum(montants[i] for i in indices)
+                a_couper = min(excedent, disponible)
+                parts = repartir(a_couper, [montants[i] for i in indices])
+                for i, part in zip(indices, parts):
+                    if part:
+                        montants[i] -= part
+                        coupes.append({"categorie": lignes[i].categorie, "ref": lignes[i].ref, "montant": part})
+                excedent -= a_couper
+            else:
+                for i in sorted(indices, key=lambda j: lignes[j].ordre, reverse=True):
+                    if excedent <= 0:
+                        break
+                    coupes.append({"categorie": lignes[i].categorie, "ref": lignes[i].ref, "montant": montants[i]})
+                    excedent -= montants[i]
+                    montants[i] = 0
+    depassement = max(0, sum(m for l, m in zip(lignes, montants) if l.categorie in NON_COUPABLES) - budget)
+    apres = [LigneEngagement(l.categorie, l.ref, l.marque, m, l.ordre) for l, m in zip(lignes, montants)]
+    return apres, coupes, depassement
+
+
+def appliquer_coupes_aux_formulaires(formulaires: Mapping[str, Any], lignes: Sequence[LigneEngagement]) -> dict[str, Any]:
+    """Reporte les montants coupés dans les formulaires (en euros), pour l'affichage et la reconduction."""
+    f = copy.deepcopy(dict(formulaires))
+    par_ref = {(l.categorie, l.ref): l.montant for l in lignes}
+    for marque, mix in f["mix"].items():
+        media = par_ref[("media", marque)]
+        recherche = par_ref[("recherche_pub", marque)]
+        total = media + recherche
+        mix["pub"]["budget"] = en_euros(total)
+        if total:
+            mix["pub"]["part_recherche"] = recherche / total
+    for marque, fc in f["force_commerciale"].items():
+        fc["budget_app"] = en_euros(par_ref[("budget_app", marque)])
+        fc["budget_direct"] = en_euros(par_ref[("budget_direct", marque)])
+    f["initiatives"] = [ini for i, ini in enumerate(f["initiatives"]) if par_ref[("initiative", f"initiative:{i}")] > 0]
+    f["etudes"] = [et for i, et in enumerate(f["etudes"]) if par_ref[("etude", f"etude:{i}")] > 0]
+    for p in f["rd"]:
+        p["budget"] = en_euros(par_ref[("rd", f"rd:{p['projet']}")])
+        if p["faisabilite"] and par_ref[("faisabilite", f"faisabilite:{p['projet']}")] == 0:
+            p["faisabilite"] = False
+    return f
+
+
+# ----------------------------------------------------------------------------------------
+# Étape 0 : contrôle des décisions
+# ----------------------------------------------------------------------------------------
+def _ecreter_prix(formulaires: dict[str, Any], precedent: Mapping[str, Any] | None, variation_max: float) -> list[dict[str, Any]]:
+    ecretages = []
+    if not precedent:
+        return ecretages
+    for marque, mix in formulaires["mix"].items():
+        ancien = precedent["mix"].get(marque, {}).get("prix") if marque in precedent["mix"] else None
+        if ancien is None:
+            continue
+        bas, haut = ancien * (1 - variation_max), ancien * (1 + variation_max)
+        if not bas <= mix["prix"] <= haut:
+            nouveau = min(max(mix["prix"], bas), haut)
+            ecretages.append({"marque": marque, "demande": mix["prix"], "applique": nouveau})
+            mix["prix"] = nouveau
+    return ecretages
+
+
+def controler(ctx: Contexte) -> Sortie:
+    registre = ctx.registre
+    prec = ctx.precedent
+    portefeuille: EtatPortefeuille = prec.sous_etat("portefeuille")
+    distribution: EtatDistribution = prec.sous_etat("distribution")
+    env: EtatEnvironnement = prec.sous_etat("env")
+    finance: EtatFinance = prec.sous_etat("finance")
+    ipc = env.ipc_suivant  # coûts de la période courante, publiés à la période précédente
+    variation_max = registre.valeur("partie.max_variation_prix")
+
+    appliquees, validations = {}, {}
+    for entreprise in sorted(e.id for e in ctx.scenario.entreprises):
+        marques = {m.id: m.marche for m in portefeuille.actives(entreprise)}
+        precedent = prec.decisions_appliquees[entreprise].formulaires if entreprise in prec.decisions_appliquees else None
+        soumis = (ctx.decisions_soumises or {}).get(entreprise)
+        par_defaut = soumis is None
+        brut = reconduction(precedent) if par_defaut else soumis
+        formulaires = normaliser(brut, entreprise, marques, registre)
+        ecretages = _ecreter_prix(formulaires, precedent, variation_max)
+        avant = totaux_par_entreprise(distribution.effectifs, {entreprise: sorted(marques)})[entreprise]
+        lignes = calculer_engagements(formulaires, registre, ipc, avant)
+        budget = finance.budget_suivant[entreprise]
+        lignes_apres, coupes, depassement = couper(lignes, budget)
+        formulaires = appliquer_coupes_aux_formulaires(formulaires, lignes_apres)
+        appliquees[entreprise] = DecisionsAppliquees(formulaires=figer(formulaires), engagements=tuple(lignes_apres))
+        validations[entreprise] = RapportValidation(
+            entreprise=entreprise,
+            decisions_par_defaut=par_defaut,
+            budget=budget,
+            engagements_avant=sum(l.montant for l in lignes),
+            engagements_apres=sum(l.montant for l in lignes_apres),
+            ecretages=figer(ecretages),
+            coupes=figer(coupes),
+            depassement_force_commerciale=depassement,
+        )
+    return Sortie(decisions_appliquees=appliquees, validations=validations)
+
+
+# ----------------------------------------------------------------------------------------
+# Étape 11 : comptabilité et budget suivant
+# ----------------------------------------------------------------------------------------
+def budget_suivant(contribution_nette: int, registre: Registre, ipc_suivant: float) -> int:
+    """B_{t+1} = clip(β_B · CN_t, B^min · IPC_{t+1}, B^max · IPC_{t+1}) (prêts : incrément E7)."""
+    beta = registre.valeur("m08.part_budget")
+    plancher = multiplier(en_centimes(registre.valeur("m08.budget_min")), ipc_suivant)
+    plafond = multiplier(en_centimes(registre.valeur("m08.budget_max")), ipc_suivant)
+    return min(max(multiplier(contribution_nette, beta), plancher), plafond)
+
+
+def comptabiliser(ctx: Contexte) -> Sortie:
+    env: EtatEnvironnement = ctx.courant("env")
+    portefeuille: EtatPortefeuille = ctx.courant("portefeuille")
+    prec_fin: EtatFinance = ctx.precedent.sous_etat("finance")
+    ecritures = []
+    ca, cn, comptes, budgets_suivants = {}, {}, {}, {}
+    for entreprise, decisions in sorted(ctx.decisions.items()):
+        propres = []
+        for ligne in decisions.engagements:
+            e = gl.charge(
+                ctx.periode, entreprise, COMPTE_PAR_CATEGORIE[ligne.categorie], ligne.montant, "M08",
+                f"{ligne.categorie} {ligne.ref}", ligne.marque if COMPTE_PAR_CATEGORIE[ligne.categorie] in gl.COMPTES_DE_MARQUE else None,
+            )
+            if e is not None:
+                propres.append(e)
+        gl.verifier_equilibre(propres)
+        marques = [m.id for m in portefeuille.actives(entreprise)]
+        cr = gl.compte_de_resultat(propres, entreprise, marques)
+        comptes[entreprise] = cr
+        ca[entreprise] = cr.division["chiffre_affaires"]
+        cn[entreprise] = cr.division["contribution_nette"]
+        budgets_suivants[entreprise] = budget_suivant(cn[entreprise], ctx.registre, env.ipc_suivant)
+        ecritures.extend(propres)
+    finance = EtatFinance(
+        chiffre_affaires=figer(ca),
+        contribution_nette=figer(cn),
+        comptes=figer(comptes),
+        budget_courant=figer(dict(prec_fin.budget_suivant)),
+        budget_suivant=figer(budgets_suivants),
+    )
+    return Sortie(sous_etats={"finance": finance}, ecritures=tuple(ecritures))

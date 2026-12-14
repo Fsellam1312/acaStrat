@@ -1,0 +1,101 @@
+# Scénario de test minimal (incrément E1).
+# 4 entreprises, 2 marques Dialoq chacune, positions identiques.
+# Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
+
+scenario:
+  identifiant: test-minimal
+  version: "1"
+  description: "Scénario de test du squelette du moteur : 4 entreprises × 2 marques Dialoq."
+  version_registre: "0.1"
+
+surcharges:
+  m08.budget_min: 5000000
+  m08.budget_max: 30000000
+  m04.cout_etp: {grands_comptes: 120000, integrateurs: 90000}
+  m03.initiatives.couts:
+    reussite_client: {par_siege: 2}
+    partenaires: {fixe: 250000}
+    education: {fixe: 200000}
+    communaute_dev: {fixe: 300000}
+    certification_securite: {fixe: 400000}
+    grand_evenement: {fixe: 1500000}
+    offre_essai: {fixe: 150000}   # coût par nouveau client : incrément E3
+  m09.prix_etudes:
+    E1: 60000
+    E2: 40000
+    E3: 50000
+    E4: 30000
+    E5: 70000
+    E6: 80000
+    E7: 90000
+    E8: 25000
+    E9: 25000
+    E10: 35000
+    E11: 20000
+    E12: 120000
+    E13: 120000
+    E14: 45000
+
+justifications: {}
+
+entreprises:
+  - {id: F1, nom: "Entreprise 1"}
+  - {id: F2, nom: "Entreprise 2"}
+  - {id: F3, nom: "Entreprise 3"}
+  - {id: F4, nom: "Entreprise 4"}
+
+marques:
+  - {id: F1-D-01, nom: "Alba"}
+  - {id: F1-D-02, nom: "Alba Pro"}
+  - {id: F2-D-01, nom: "Brio"}
+  - {id: F2-D-02, nom: "Brio Pro"}
+  - {id: F3-D-01, nom: "Cala"}
+  - {id: F3-D-02, nom: "Cala Pro"}
+  - {id: F4-D-01, nom: "Dune"}
+  - {id: F4-D-02, nom: "Dune Pro"}
+
+budget_initial: 15000000
+
+_modeles:   # ancres YAML, hors scénario (retirées au chargement)
+  pub_grand_public: &pub_gp
+    budget: 3000000
+    part_recherche: 0.05
+    segments: {grand_public: 0.6, etudiants: 0.3, independants: 0.1}
+    medias: {traditionnels: 0.3, digital_payant: 0.4, contenus: 0.2, rp_influence: 0.1}
+  pub_pro: &pub_pro
+    budget: 2000000
+    part_recherche: 0.05
+    segments: {independants: 0.3, pme: 0.4, grands_comptes: 0.3}
+    medias: {evenements: 0.3, digital_payant: 0.3, contenus: 0.3, rp_influence: 0.1}
+  fc_grand_public: &fc_gp {etp_grands_comptes: 0, etp_integrateurs: 5, budget_app: 400000, budget_direct: 300000}
+  fc_pro: &fc_pro {etp_grands_comptes: 12, etp_integrateurs: 8, budget_app: 100000, budget_direct: 200000}
+
+decisions_initiales:
+  F1:
+    mix:
+      F1-D-01: {prix: 20.0, plan_capacite: 400000, pub: *pub_gp}
+      F1-D-02: {prix: 45.0, plan_capacite: 150000, pub: *pub_pro}
+    force_commerciale:
+      F1-D-01: *fc_gp
+      F1-D-02: *fc_pro
+  F2:
+    mix:
+      F2-D-01: {prix: 20.0, plan_capacite: 400000, pub: *pub_gp}
+      F2-D-02: {prix: 45.0, plan_capacite: 150000, pub: *pub_pro}
+    force_commerciale:
+      F2-D-01: *fc_gp
+      F2-D-02: *fc_pro
+  F3:
+    mix:
+      F3-D-01: {prix: 20.0, plan_capacite: 400000, pub: *pub_gp}
+      F3-D-02: {prix: 45.0, plan_capacite: 150000, pub: *pub_pro}
+    force_commerciale:
+      F3-D-01: *fc_gp
+      F3-D-02: *fc_pro
+  F4:
+    mix:
+      F4-D-01: {prix: 20.0, plan_capacite: 400000, pub: *pub_gp}
+      F4-D-02: {prix: 45.0, plan_capacite: 150000, pub: *pub_pro}
+    force_commerciale:
+      F4-D-01: *fc_gp
+      F4-D-02: *fc_pro

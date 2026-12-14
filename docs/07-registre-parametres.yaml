@@ -114,7 +114,7 @@ m01:
   theta_commonality:   {sym: "θ_s", desc: "poids du facteur de communauté C-logit (clones)", classe: E, valeur: null, statut: a_calibrer, source: "Cascetta et al. 1996", note: "calé sur cibles.part_deux_clones"}
   mu_echelle:          {sym: "μ_s", desc: "échelle du logit (niveau d'information du segment)", classe: S, valeur: null, statut: a_calibrer, note: "segments informés (Grands comptes, Pionniers) > segments peu informés (Grand public)"}
   alpha_activation:    {sym: "α^act_s", desc: "poids de l'activation dans l'utilité (marques non achetées l'an passé)", classe: E, valeur: null, bornes: [0.0, 0.3], statut: a_calibrer}
-  remise_canal:        {sym: "δ_c", desc: "remise moyenne par canal (aussi utilisée par M04)", classe: S, voir: m04.canaux}
+  remise_canal:        {sym: "δ_c", desc: "remise moyenne par canal : renvoi vers le groupe m04.canaux (champ remise)", voir: m04.canaux}
   cibles:
     elasticite_prix:   {desc: "élasticité-prix propre d'une marque moyenne", plage: [-3.5, -1.5], reference: -2.62, source: "Bijmolt, van Heerde & Pieters 2005"}
     part_deux_clones:  {desc: "part de deux clones identiques en multiple de la part d'une marque seule", plage: [1.2, 1.4]}
@@ -158,7 +158,7 @@ m03:
     digital_payant: {adstock: 0.0, debordement: 0.1,  poids_marque: 0.4, poids_conversion: 1.0}
     contenus:       {adstock: 0.6, debordement: null, poids_marque: null, poids_conversion: null}
     rp_influence:   {adstock: 0.4, debordement: 0.4,  poids_marque: null, poids_conversion: null}
-  medias_meta:         {desc: "adstock λ_c (L forme / E), débordement sp_c (S), poids w_c et v_c (E) ; null = à calibrer", bornes_adstock: [0.0, 0.7], bornes_debordement: [0.05, 0.7]}
+  medias_meta:         {classe: E, statut: a_calibrer, desc: "adstock λ_c (L forme / E), débordement sp_c (S), poids w_c et v_c (E) ; null = à calibrer", bornes_adstock: [0.0, 0.7], bornes_debordement: [0.05, 0.7]}
   habitudes_medias:    {sym: "H_{s,c}", desc: "indice de contact segment × catégorie", classe: S, valeur: null, statut: a_calibrer, note: "profils qualitatifs : GDD §3.2 et §4.2"}
   cpe_initial:         {sym: "cpe_{c,0}", desc: "coût par millier d'expositions, par catégorie", classe: S, unite: "€ / 1 000 expositions", valeur: null, indexe: true, statut: a_calibrer}
   eta_congestion:      {sym: "η_d", desc: "congestion du digital payant", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
