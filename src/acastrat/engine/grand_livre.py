@@ -73,6 +73,21 @@ def charge(periode: int, entreprise: str, compte: str, montant: int, module: str
     return Ecriture(periode, entreprise, compte, GROUPE, montant, marque, module, libelle)
 
 
+def amortissement(periode: int, entreprise: str, compte: str, montant: int, module: str, libelle: str,
+                  marque: str | None = None) -> Ecriture | None:
+    """Charge d'amortissement du parc : la contrepartie réduit la valeur du parc (actif)."""
+    if montant == 0:
+        return None
+    return Ecriture(periode, entreprise, compte, PARC, montant, marque, module, libelle)
+
+
+def investissement(periode: int, entreprise: str, montant: int, module: str, libelle: str) -> Ecriture | None:
+    """Achat de parc financé par le groupe, hors budget marketing (n'affecte pas la contribution)."""
+    if montant == 0:
+        return None
+    return Ecriture(periode, entreprise, PARC, GROUPE, montant, None, module, libelle)
+
+
 def produit(periode: int, entreprise: str, montant: int, module: str, libelle: str, marque: str) -> Ecriture | None:
     if montant == 0:
         return None

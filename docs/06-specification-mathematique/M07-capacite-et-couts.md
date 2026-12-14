@@ -1,6 +1,6 @@
 # M07 — Capacité de calcul, parc GPU et coûts de service
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E5 en §4.6 (journal D23).
 > Décisions amont : journal Q7 (cloud + parc propre), Q21 (parc commun aux deux marchés, plan par marque), Q10 (rythme rapide mais borné), T2 (intensité de calcul), T3 (optimisation / distillation), T4 (courbe d'expérience contre progrès exogène) ; GDD §7.
 > Équivalent Markstrat : planification de la production (ajustement automatique à ±20 %), coût de transfert, courbe d'expérience. **Écart assumé** : la capacité est non stockable (pas de stock reporté) et un parc propre peut être acheté.
 
@@ -145,6 +145,39 @@ Le prix du parc est calé pour qu'aux prix de référence, le coût complet par 
 ### 4.5 Coût unitaire estimé pour la période suivante
 
 Pour la règle anti-dumping (M04) et pour l'aide à la décision : coût unitaire réalisé en t, ajusté de la trajectoire de prix annoncée pour t+1. Il est publié dans le rapport privé de l'entreprise.
+
+### 4.6 Précisions de lecture (incrément E5)
+
+Choix d'implémentation qui complètent les équations ci-dessus (journal D23).
+
+**Prix du calcul (M10).** Le scénario fixe c^res_0 et opex_0 ; le prix d'achat du parc par UC s'en déduit pour que le coût complet à pleine utilisation vaille ratio × c^res (§4.4) :
+
+```
+prix_parc_0 = (ratio · c^res_0 − opex_0) / (1/3 + r^grp · VNC moyenne relative)      (VNC moyenne relative = 2/3)
+prix_t = prix_0 · Π_{u=1..t} (1 − g_c) · (1 − φ_gen · 1[u ∈ générations annoncées])     (cloud, parc et opex)
+```
+
+Avec les valeurs du scénario de test (c^res_0 = 0,50 €, opex_0 = 0,10 €, r^grp = 9 %, g_c = 7 %, génération à −35 % en période 5), le seuil de rentabilité d'un lot acheté en période 1 est de **70 %** d'utilisation sur sa vie. Il monte à 81 %, 96 % puis 120 % pour un lot acheté en périodes 2, 3 et 4 : un lot qui vit la génération suivante n'est jamais rentable (obsolescence).
+
+**Parc.**
+- Le parc initial vient du scénario (lots achetés en périodes −2 à 0) ; aucun achat n'est possible en période 0.
+- Un achat de la période t est valorisé au prix de t, livré en t + 1 et inscrit à l'actif (débit du parc, crédit du compte courant du groupe) : il ne pèse pas sur la contribution de la période d'achat. L'amortissement crédite le parc ; il est exact au centime (Σ = valeur d'achat).
+- Le plafond d'investissement utilise le chiffre d'affaires de t − 1 et un K_min indexé sur l'indice des prix. Un achat au-delà est refusé.
+- L'exploitation variable (1 − ο) · opex est calculée sur l'usage total du parc, réparti entre lots au prorata de leur capacité (la fiche ne dit pas quel lot sert quelle marque).
+- La part fixe du coût du parc (amortissement, charge de capital, ο · opex · Cap) est répartie au prorata de Uown_b et de la capacité inutilisée ; la part de la capacité inutilisée va au compte « capacité inutilisée » de la division.
+
+**Cloud.** La facture est enregistrée en deux lignes de coût de service de la marque : le calcul utilisé (réservé, puis à la demande) et l'**engagement non utilisé** (0,8 · Rc − min(Ucl, Rc) lorsqu'il est positif). Leur somme est la formule du §4.3.
+
+**Sécurité.** L'attribut de sécurité est l'attribut « régulable » du marché ; l'écart est normalisé sur sa plage (x − bas) / (haut − bas) ; c^sec_m est indexé sur l'indice des prix.
+
+**Expérience.** Le cumul croît des sièges **servis** S_b. L'intensité de base I^0_b et le cumul initial de chaque marque viennent du scénario. Le transfert entre projets (χ^tr) arrive avec M06 (incrément E6).
+
+**Coût unitaire estimé (§4.5) et anti-dumping.**
+- Coût estimé pour t + 1 = (cloud utilisé + part du parc imputée) / S_b × c^res_{t+1} / c^res_t + Csec_b / S_b × IPC_{t+1} / IPC_t.
+- L'**engagement cloud non utilisé est exclu** de l'estimation : c'est le coût d'une erreur de plan, pas un coût de production. Sans cette exclusion, une marque qui vend peu verrait son prix minimal exploser (plus de 1 000 € par siège dans le scénario de test).
+- Sans ventes (et en période 0), le coût estimé est théorique : I_b · c^res_{t+1} + surcoût de sécurité.
+- Prix minimal = coût estimé / min sur les canaux où la marque était présente en t − 1 de (1 − remise) · (1 − frais et marge) (M04 §4.5).
+- Ordre des contrôles : écrêtage de la variation de prix (±30 %), puis anti-dumping. Un prix **soumis** qui reste sous le minimal est **refusé** avec un message qui donne le minimal ; un prix **par défaut** (décisions reconduites) est relevé au minimal et signalé comme écrêtage « anti_dumping ».
 
 ## 5. Paramètres
 

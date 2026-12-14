@@ -83,8 +83,8 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         "",
         "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, perceptions",
         "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), distribution",
-        "(couverture des canaux, force commerciale), choix des clients, capacité (plafond 1,2 × plan), chiffre d'affaires.",
-        "Coûts de service, R&D, études et bots arrivent avec les incréments suivants.",
+        "(couverture des canaux, force commerciale), choix des clients, capacité (plan, effet d'expérience, parc GPU",
+        "et cloud, coûts de service), chiffre d'affaires et contribution. R&D, études et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -106,6 +106,7 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
             )
         lignes += _tableau_marche(etat)
         lignes += _tableau_canaux(etat)
+        lignes += _tableau_capacite(etat)
         depassements = [(f, v.depassement_force_commerciale) for f, v in sorted(etat.validations.items()) if v.depassement_force_commerciale]
         if depassements:
             lignes += ["", "Dépassements dus à la force commerciale (jamais coupée) : " + ", ".join(f"{f} {euros(d)}" for f, d in depassements) + "."]
@@ -164,6 +165,27 @@ def _tableau_canaux(etat: EtatPeriode) -> list[str]:
             pn = distribution.prix_nets.get(m.id, {}).get(c, 0.0)
             cellules.append(f"{_sieges(q)} ({100 * cov:.0f} % ; {_sieges(pn)} €)")
         lignes.append(f"| {m.id} {m.nom} | " + " | ".join(cellules) + " |")
+    return lignes
+
+
+def _tableau_capacite(etat: EtatPeriode) -> list[str]:
+    """Plan, sièges servis et perdus, intensité de calcul, coût de service par siège et utilisation du parc."""
+    cap = etat.sous_etat("capacite")
+    if not cap.sieges_servis:
+        return []
+    marche = etat.sous_etat("marche")
+    lignes = ["", "| Marque | Plan (sièges) | Servis | Perdus | Intensité (UC/siège) | Coût de service par siège | Coût estimé t+1 |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+    for m in sorted(etat.sous_etat("portefeuille").actives(), key=lambda m: m.id):
+        plan = etat.decisions_appliquees[m.entreprise].formulaires["mix"][m.id]["plan_capacite"]
+        lignes.append(
+            f"| {m.id} {m.nom} | {_sieges(plan)} | {_sieges(cap.sieges_servis.get(m.id, 0.0))} | "
+            f"{_sieges(marche.ventes_perdues.get(m.id, 0.0))} | {cap.intensite.get(m.id, 0.0):.1f} | "
+            f"{cap.cout_unitaire.get(m.id, 0.0):.2f} € | {cap.cout_unitaire_estime.get(m.id, 0.0):.2f} € |".replace(".", ",")
+        )
+    utilisation = ", ".join(f"{f} {100 * u:.0f} %" for f, u in sorted(cap.utilisation_parc.items()))
+    if utilisation:
+        lignes += ["", f"Utilisation du parc GPU : {utilisation}."]
     return lignes
 
 

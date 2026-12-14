@@ -214,7 +214,7 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
 
 def reconduction(precedent: Mapping[str, Any]) -> dict[str, Any]:
     """Jeu de décisions par défaut (`08` §4.1) : reconduction de la période précédente,
-    sans nouveau lancement, projet ni étude ; les projets en cours gardent leur budget."""
+    sans nouveau lancement, projet, étude ni achat de parc ; les projets en cours gardent leur budget."""
     import copy
 
     d = copy.deepcopy(_degeler(precedent))
@@ -222,6 +222,8 @@ def reconduction(precedent: Mapping[str, Any]) -> dict[str, Any]:
     d["etudes"] = []
     d["estimations_immediates"] = []
     d["rd"] = [dict(p, faisabilite=False) for p in d.get("rd", []) if not p.get("nouveau")]
+    if "capacite" in d:  # un achat de parc n'est jamais reconduit
+        d["capacite"] = dict(d["capacite"], achat_parc_uc=0.0)
     return d
 
 

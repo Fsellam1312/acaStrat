@@ -20,7 +20,6 @@ from .decisions import normaliser
 from .erreurs import ErreurPipeline
 from .etat import (
     DecisionsAppliquees,
-    EtatCapacite,
     EtatFinance,
     EtatPeriode,
     EtatPortefeuille,
@@ -37,7 +36,7 @@ from .modules.m03_communication import plans_depuis_formulaires
 from .modules.m04_distribution import calculer as distribution_calculee
 from .modules.m04_distribution import couts_digitaux
 from .modules.m05_demande import ancre_v0, demande_initiale
-from .modules.m07_capacite import plafonds
+from .modules.m07_capacite import etat_initial as capacite_initiale
 from .modules.m10_environnement import environnement_initial
 from .monnaie import en_centimes
 from .registre import Registre
@@ -52,7 +51,7 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
     """
     marques = tuple(
         Marque(id=m.id, entreprise=m.entreprise, marche=m.marche, nom=m.nom, periode_lancement=0,
-               statut="active", attributs=figer(dict(m.attributs)))
+               statut="active", attributs=figer(dict(m.attributs)), intensite_base=m.intensite_base)
         for m in scenario.marques
     )
     portefeuille = EtatPortefeuille(marques=marques)
@@ -88,7 +87,7 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
         {},
         None,
     )
-    capacite = EtatCapacite(plafond=figer(plafonds(registre, formulaires)))
+    capacite = capacite_initiale(registre, scenario, formulaires, portefeuille, env)
 
     marques_par_marche: dict[str, list[str]] = {}
     for m in sorted(marques, key=lambda m: m.id):

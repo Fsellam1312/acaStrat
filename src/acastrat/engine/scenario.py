@@ -29,6 +29,7 @@ SECTIONS = {"scenario", "surcharges", "justifications", "entreprises", "marques"
 class Entreprise:
     id: str
     nom: str
+    parc_initial: tuple[Mapping[str, float], ...] = ()  # lots {capacite (UC / an), periode_achat (≤ 0)}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,6 +40,8 @@ class MarqueInitiale:
     nom: str
     attributs: Mapping[str, float]  # valeurs physiques, dans la plage de chaque attribut
     notoriete: Mapping[str, float]  # segment du marché -> notoriété initiale
+    intensite_base: float = 0.0  # I^0 : UC par siège-année pour 100 000 premiers sièges (M07 §4.1)
+    sieges_cumules: float = 0.0  # sièges cumulés servis avant la période 1 (courbe d'expérience)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -109,6 +112,26 @@ def _notoriete(brut: Any, marche: str, registre: Registre, chemin: str) -> dict[
     return {s: float(v) for s, v in valeurs.items()}
 
 
+def _positif(valeur: Any, chemin: str, strict: bool = False) -> float:
+    ok = isinstance(valeur, (int, float)) and not isinstance(valeur, bool) and (valeur > 0 if strict else valeur >= 0)
+    _exiger(ok, f"{chemin} : nombre {'strictement ' if strict else ''}positif attendu")
+    return float(valeur)
+
+
+def _parc(brut: Any, entreprise: str) -> tuple[dict[str, float], ...]:
+    if brut is None:
+        return ()
+    _exiger(isinstance(brut, list), f"{entreprise}.parc_initial : liste de lots attendue")
+    lots = []
+    for i, lot in enumerate(brut):
+        chemin = f"{entreprise}.parc_initial[{i}]"
+        _exiger(isinstance(lot, Mapping) and set(lot) == {"capacite", "periode_achat"}, f"{chemin} : champs capacite et periode_achat attendus")
+        periode = lot["periode_achat"]
+        _exiger(isinstance(periode, int) and not isinstance(periode, bool) and -2 <= periode <= 0, f"{chemin}.periode_achat : entier entre −2 et 0")
+        lots.append({"capacite": _positif(lot["capacite"], f"{chemin}.capacite", strict=True), "periode_achat": periode})
+    return tuple(lots)
+
+
 def depuis_dict(brut: Mapping[str, Any], registre: Registre) -> Scenario:
     """Construit et valide un scénario. `registre` : registre de base (avant surcharges)."""
     _exiger(isinstance(brut, Mapping), "le scénario doit être un dictionnaire")
@@ -128,7 +151,7 @@ def depuis_dict(brut: Mapping[str, Any], registre: Registre) -> Scenario:
     entreprises = []
     for i, e in enumerate(entreprises_brut, start=1):
         _exiger(isinstance(e, Mapping) and e.get("id") == f"F{i}", f"entreprises[{i - 1}] : identifiant attendu F{i}")
-        entreprises.append(Entreprise(id=e["id"], nom=str(e.get("nom", e["id"]))))
+        entreprises.append(Entreprise(id=e["id"], nom=str(e.get("nom", e["id"])), parc_initial=_parc(e.get("parc_initial"), e["id"])))
     ids = {e.id for e in entreprises}
 
     # -- marques ----------------------------------------------------------------------
@@ -152,6 +175,8 @@ def depuis_dict(brut: Mapping[str, Any], registre: Registre) -> Scenario:
                 id=m["id"], entreprise=entreprise, marche=marche, nom=str(m.get("nom", m["id"])),
                 attributs=_attributs(m.get("attributs"), marche, registre, f"marques[{i}]"),
                 notoriete=_notoriete(m.get("notoriete"), marche, registre, f"marques[{i}]"),
+                intensite_base=_positif(m.get("intensite_base"), f"marques[{i}].intensite_base", strict=True),
+                sieges_cumules=_positif(m.get("sieges_cumules", 0), f"marques[{i}].sieges_cumules"),
             )
         )
     for e in entreprises:

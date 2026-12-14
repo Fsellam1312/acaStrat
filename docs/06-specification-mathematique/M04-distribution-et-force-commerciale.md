@@ -139,7 +139,7 @@ L'élasticité des ventes d'une marque à son effectif commercial (GC + INT), me
 - **Conflit de canal** : segments B2B = m04.segments_b2b (PME, Grands comptes, Équipes d'entreprise).
 - **Période 0** : couverture stationnaire (point fixe de §4.2) avec les décisions de la période 0, une dynamique de ventes répartie également entre les marques du marché, ni conflit ni compression de marge, ψ = 1.
 - **Élasticité de la force de vente (§4.6)** : mesurée sur un effectif accru de 25 % et maintenu. La couverture étant un stock et les recrues à mi-productivité, l'élasticité est faible la première année et atteint la fourchette publiée après 4 périodes.
-- La règle anti-dumping (§4.5) attend le coût de service (M07, incrément E5).
+- La règle anti-dumping (§4.5) est appliquée depuis l'incrément E5 sur le coût de revient estimé de M07 (M07 §4.6, journal D23).
 
 ## 5. Paramètres
 

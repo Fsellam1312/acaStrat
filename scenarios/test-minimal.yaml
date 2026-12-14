@@ -1,4 +1,4 @@
-# Scénario de test (incréments E1 à E4).
+# Scénario de test (incréments E1 à E5).
 # 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
@@ -115,26 +115,36 @@ surcharges:
   m04.acceleration_conflit: 3.0
   m03.initiatives.partenaires: 0.3
 
+  # --- Capacité et coûts du calcul (E5) ------------------------------------------------------
+  m07.cout_cloud_initial: 0.5          # € par UC réservée
+  m07.opex_initial: 0.1                # € par UC exploitée sur le parc propre
+  m07.plafond_invest_min: 5000000
+  m07.surcout_securite: {n_sec: 2, c_sec: {dialoq: 40, codeq: 60}}
+  m10.baisse_calcul: 0.07
+  m10.saut_generation_gpu: 0.35
+  m10.generations_gpu: [5]
+
 justifications:
   m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."
   m05.elasticite_conjoncture: "Scénario de test : élasticités dans la plage du registre, plus fortes pour les segments entreprises."
 
 entreprises:
-  - {id: F1, nom: "Entreprise 1"}
-  - {id: F2, nom: "Entreprise 2"}
-  - {id: F3, nom: "Entreprise 3"}
-  - {id: F4, nom: "Entreprise 4"}
+  - {id: F1, nom: "Entreprise 1", parc_initial: [{capacite: 30000000, periode_achat: 0}]}
+  - {id: F2, nom: "Entreprise 2", parc_initial: [{capacite: 30000000, periode_achat: 0}]}
+  - {id: F3, nom: "Entreprise 3", parc_initial: [{capacite: 30000000, periode_achat: 0}]}
+  - {id: F4, nom: "Entreprise 4", parc_initial: [{capacite: 30000000, periode_achat: 0}]}
 
 marques:
-  #                                     raisonnement ton prudence memoire securite
-  - {id: F1-D-01, nom: "Alba",     attributs: {raisonnement: 4, ton: 8, prudence: 5, memoire: 32,  securite: 4}, notoriete: 0.5}
-  - {id: F1-D-02, nom: "Alba Pro", attributs: {raisonnement: 7, ton: 4, prudence: 7, memoire: 256, securite: 8}, notoriete: 0.4}
-  - {id: F2-D-01, nom: "Brio",     attributs: {raisonnement: 6, ton: 6, prudence: 4, memoire: 64,  securite: 4}, notoriete: 0.5}
-  - {id: F2-D-02, nom: "Brio Pro", attributs: {raisonnement: 6, ton: 5, prudence: 5, memoire: 128, securite: 6}, notoriete: 0.4}
-  - {id: F3-D-01, nom: "Cala",     attributs: {raisonnement: 5, ton: 7, prudence: 5, memoire: 48,  securite: 5}, notoriete: 0.5}
-  - {id: F3-D-02, nom: "Cala Pro", attributs: {raisonnement: 8, ton: 3, prudence: 8, memoire: 512, securite: 9}, notoriete: 0.4}
-  - {id: F4-D-01, nom: "Dune",     attributs: {raisonnement: 3, ton: 7, prudence: 4, memoire: 16,  securite: 3}, notoriete: 0.5}
-  - {id: F4-D-02, nom: "Dune Pro", attributs: {raisonnement: 5, ton: 4, prudence: 7, memoire: 128, securite: 7}, notoriete: 0.4}
+  # intensite_base : UC par siège-année pour 100 000 premiers sièges ; sieges_cumules : expérience acquise.
+#                                     raisonnement ton prudence memoire securite
+  - {id: F1-D-01, nom: "Alba",     attributs: {raisonnement: 4, ton: 8, prudence: 5, memoire: 32,  securite: 4}, notoriete: 0.5, intensite_base: 90, sieges_cumules: 1500000}
+  - {id: F1-D-02, nom: "Alba Pro", attributs: {raisonnement: 7, ton: 4, prudence: 7, memoire: 256, securite: 8}, notoriete: 0.4, intensite_base: 200, sieges_cumules: 600000}
+  - {id: F2-D-01, nom: "Brio",     attributs: {raisonnement: 6, ton: 6, prudence: 4, memoire: 64,  securite: 4}, notoriete: 0.5, intensite_base: 130, sieges_cumules: 1500000}
+  - {id: F2-D-02, nom: "Brio Pro", attributs: {raisonnement: 6, ton: 5, prudence: 5, memoire: 128, securite: 6}, notoriete: 0.4, intensite_base: 160, sieges_cumules: 600000}
+  - {id: F3-D-01, nom: "Cala",     attributs: {raisonnement: 5, ton: 7, prudence: 5, memoire: 48,  securite: 5}, notoriete: 0.5, intensite_base: 110, sieges_cumules: 1500000}
+  - {id: F3-D-02, nom: "Cala Pro", attributs: {raisonnement: 8, ton: 3, prudence: 8, memoire: 512, securite: 9}, notoriete: 0.4, intensite_base: 260, sieges_cumules: 600000}
+  - {id: F4-D-01, nom: "Dune",     attributs: {raisonnement: 3, ton: 7, prudence: 4, memoire: 16,  securite: 3}, notoriete: 0.5, intensite_base: 70, sieges_cumules: 1500000}
+  - {id: F4-D-02, nom: "Dune Pro", attributs: {raisonnement: 5, ton: 4, prudence: 7, memoire: 128, securite: 7}, notoriete: 0.4, intensite_base: 150, sieges_cumules: 600000}
 
 budget_initial: 15000000
 

@@ -58,6 +58,8 @@ class EtatEnvironnement:
     ideaux: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # segment -> attribut -> z̄ (1–7)
     importances: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # segment -> attribut -> ω̄
     prix_ideal: Mapping[str, float] = champ(CONSOLE)  # segment -> p̂ (€ / siège-année)
+    prix_calcul: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # cloud, parc, opex (€ / UC), période t
+    prix_calcul_suivant: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # mêmes prix en t+1 (annoncés)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,6 +82,7 @@ class Marque:
     periode_lancement: int = champ(PUBLIC)
     statut: str = champ(PUBLIC)  # "active" | "retiree"
     attributs: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # valeurs physiques x_{b,k}
+    intensite_base: float = champ(PUBLIC, default=0.0)  # I^0_b : UC par siège-année pour 100 000 premiers sièges
 
 
 @dataclasses.dataclass(frozen=True)
@@ -136,9 +139,21 @@ class EtatDistribution:
 
 @dataclasses.dataclass(frozen=True)
 class EtatCapacite:
-    """M07. Plafond de sièges servables (le parc et les coûts arrivent avec l'incrément E5)."""
+    """M07. Capacité de calcul, parc GPU et coûts de service. UC : unités de calcul ; montants en centimes."""
 
-    plafond: Mapping[str, float] = champ(PRIVE)  # marque -> K_b
+    plafond: Mapping[str, float] = champ(PRIVE)  # marque -> K_b = 1,2 · Pl_b (sièges)
+    intensite: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> I_{b,t} (UC / siège)
+    cumul: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> sièges cumulés servis (fin de période)
+    parc: Mapping[str, tuple] = champ(PRIVE, default_factory=dict)  # entreprise -> lots {periode_achat, capacite, valeur, opex}
+    allocation: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> own_b (UC du parc)
+    reservation: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> Rc_b (UC cloud réservées)
+    sieges_servis: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> S_b
+    couts: Mapping[str, Mapping[str, int]] = champ(PRIVE, default_factory=dict)  # marque -> composante -> centimes
+    inutilise: Mapping[str, Mapping[str, int]] = champ(PRIVE, default_factory=dict)  # entreprise -> composante -> centimes
+    investissement: Mapping[str, int] = champ(PRIVE, default_factory=dict)  # entreprise -> achat de parc de la période
+    utilisation_parc: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # entreprise -> Σ Uown / Cap^own
+    cout_unitaire: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> € par siège servi
+    cout_unitaire_estime: Mapping[str, float] = champ(PRIVE, default_factory=dict)  # marque -> € par siège en t+1
 
 
 @dataclasses.dataclass(frozen=True)

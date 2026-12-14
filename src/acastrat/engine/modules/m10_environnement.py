@@ -19,6 +19,33 @@ def inflation(registre: Registre, periode: int) -> float:
     return trajectoire(registre, "m10.inflation", periode)
 
 
+def prix_calcul(registre: Registre, periode: int) -> dict[str, float]:
+    """Prix du calcul en période t (§4.4) : cloud réservé, achat de parc et exploitation, en € par UC.
+
+    Baisse tendancielle g_c chaque année et saut φ_gen aux générations de GPU annoncées. Le prix
+    d'achat du parc par UC est tel qu'à pleine utilisation, sur sa durée de vie, le coût complet
+    (amortissement + charge de capital moyenne + exploitation) vaille ratio × cloud réservé (M07 §4.4).
+    """
+    cloud0 = registre.valeur("m07.cout_cloud_initial", None)
+    if cloud0 is None:
+        return {}
+    opex0 = float(registre.valeur("m07.opex_initial"))
+    duree = int(registre.valeur("m07.duree_vie_parc"))
+    r = float(registre.valeur("m10.cout_capital_groupe"))
+    ratio = float(registre.valeur("m07.ratio_cout_parc_cloud"))
+    # coût annuel moyen par € d'achat : 1/durée (amortissement) + r · VNC moyenne (début de période) / prix
+    vnc_moyenne = sum(1.0 - a / duree for a in range(duree)) / duree
+    parc0 = (ratio * float(cloud0) - opex0) / (1.0 / duree + r * vnc_moyenne)
+    facteur = 1.0
+    if periode > 0:
+        g = float(registre.valeur("m10.baisse_calcul"))
+        generations = set(registre.valeur("m10.generations_gpu") or [])
+        phi = float(registre.valeur("m10.saut_generation_gpu")) if generations else 0.0
+        for t in range(1, periode + 1):
+            facteur *= (1.0 - g) * (1.0 - (phi if t in generations else 0.0))
+    return {"cloud": float(cloud0) * facteur, "parc": parc0 * facteur, "opex": opex0 * facteur}
+
+
 def _segments_decrits(registre: Registre) -> list[str]:
     """Segments dont le scénario fournit les besoins (un marché peut ne pas être décrit avant E10)."""
     ideaux = registre.valeur("m10.ideaux_initiaux", None) or {}
@@ -39,6 +66,8 @@ def environnement_initial(registre: Registre) -> EtatEnvironnement:
         ideaux=figer({s: dict(ideaux[s]) for s in segments}),
         importances=figer({s: dict(importances[s]) for s in segments}),
         prix_ideal=figer({s: float(prix[s]) for s in segments}),
+        prix_calcul=figer(prix_calcul(registre, 0)),
+        prix_calcul_suivant=figer(prix_calcul(registre, 1)),
     )
 
 
@@ -71,5 +100,7 @@ def executer(ctx: Contexte) -> Sortie:
         prix_ideal=figer(
             {s: prix_de_reference(registre, s, p, pi_t, prix_payes.get(s)) for s, p in prec.prix_ideal.items()}
         ),
+        prix_calcul=figer(prix_calcul(registre, ctx.periode)),
+        prix_calcul_suivant=figer(prix_calcul(registre, ctx.periode + 1)),
     )
     return Sortie(sous_etats={"env": env})

@@ -15,6 +15,7 @@ from typing import Any
 
 from .. import grand_livre as gl
 from ..decisions import normaliser, reconduction
+from ..erreurs import ErreurDecision
 from ..etat import (
     DecisionsAppliquees,
     EtatDistribution,
@@ -29,6 +30,7 @@ from ..monnaie import en_centimes, en_euros, multiplier, repartir
 from ..registre import Registre
 from .contexte import Contexte, Sortie
 from .m04_distribution import CANAUX_ETP, cout_mouvements, totaux_par_entreprise
+from .m10_environnement import prix_calcul
 
 # Ordre des coupes (M08 §4.4). « prorata » : au prorata entre lignes ;
 # « dernier_dabord » : lignes entières, de la dernière saisie à la première.
@@ -200,9 +202,62 @@ def _ecreter_prix(formulaires: dict[str, Any], precedent: Mapping[str, Any] | No
         bas, haut = ancien * (1 - variation_max), ancien * (1 + variation_max)
         if not bas <= mix["prix"] <= haut:
             nouveau = min(max(mix["prix"], bas), haut)
-            ecretages.append({"marque": marque, "demande": mix["prix"], "applique": nouveau})
+            ecretages.append({"marque": marque, "demande": mix["prix"], "applique": nouveau, "motif": "variation"})
             mix["prix"] = nouveau
     return ecretages
+
+
+def prix_plancher(registre: Registre, marque: str, prec: Any) -> float | None:
+    """Prix conseillé minimal (anti-dumping, M04 §4.5) : pn_{b,c} ≥ coût unitaire estimé (M07 §4.5) dans
+    tout canal où la marque est présente (couverture > 0 en t−1)."""
+    capacite = prec.sous_etats.get("capacite")
+    distribution = prec.sous_etats.get("distribution")
+    if capacite is None or marque not in capacite.cout_unitaire_estime:
+        return None
+    cout = capacite.cout_unitaire_estime[marque]
+    canaux = registre.groupe("m04.canaux")
+    couverture = distribution.couverture.get(marque, {}) if distribution is not None else {}
+    presents = [c for c in canaux if couverture.get(c, 0.0) > 0] or ["direct"]
+    facteur = min((1.0 - canaux[c]["remise"]) * (1.0 - canaux[c]["frais_marge"]) for c in presents)
+    return cout / facteur
+
+
+def _anti_dumping(registre: Registre, formulaires: dict[str, Any], soumis: Mapping[str, Any] | None, prec: Any) -> list[dict[str, Any]]:
+    """Un prix soumis sous le plancher est refusé ; un prix par défaut (ou écrêté) est relevé au plancher."""
+    releves = []
+    for marque, mix in sorted(formulaires["mix"].items()):
+        plancher = prix_plancher(registre, marque, prec)
+        if plancher is None or mix["prix"] >= plancher:
+            continue
+        demande = (soumis or {}).get("mix", {}).get(marque, {}).get("prix")
+        if demande is not None and float(demande) < plancher:
+            raise ErreurDecision(
+                f"mix.{marque}.prix",
+                f"prix sous le coût de revient estimé : le prix net du canal le moins rémunérateur doit couvrir "
+                f"{prec.sous_etat('capacite').cout_unitaire_estime[marque]:.2f} € par siège (prix minimal {plancher:.2f} €)",
+            )
+        releves.append({"marque": marque, "demande": mix["prix"], "applique": plancher, "motif": "anti_dumping"})
+        mix["prix"] = plancher
+    return releves
+
+
+def plafond_investissement(registre: Registre, chiffre_affaires_prec: int, ipc: float) -> int:
+    """Kcap_t = max(K_min, θ_K · CA_{t−1}), en centimes (M07 §4.2)."""
+    k_min = multiplier(en_centimes(registre.valeur("m07.plafond_invest_min")), ipc)
+    return max(k_min, multiplier(chiffre_affaires_prec, registre.valeur("m07.plafond_invest_ratio")))
+
+
+def _controler_investissement(registre: Registre, formulaires: Mapping[str, Any], periode: int, ca_prec: int, ipc: float) -> None:
+    achat = formulaires["capacite"]["achat_parc_uc"]
+    if achat <= 0:
+        return
+    montant = en_centimes(achat * prix_calcul(registre, periode)["parc"])
+    plafond = plafond_investissement(registre, ca_prec, ipc)
+    if montant > plafond:
+        raise ErreurDecision(
+            "capacite.achat_parc_uc",
+            f"investissement de {en_euros(montant):,.0f} € au-delà du plafond autorisé par le groupe ({en_euros(plafond):,.0f} €)".replace(",", " "),
+        )
 
 
 def controler(ctx: Contexte) -> Sortie:
@@ -224,6 +279,8 @@ def controler(ctx: Contexte) -> Sortie:
         brut = reconduction(precedent) if par_defaut else soumis
         formulaires = normaliser(brut, entreprise, marques, registre)
         ecretages = _ecreter_prix(formulaires, precedent, variation_max)
+        ecretages += _anti_dumping(registre, formulaires, brut if not par_defaut else None, prec)
+        _controler_investissement(registre, formulaires, ctx.periode, finance.chiffre_affaires.get(entreprise, 0), env.ipc_suivant)
         avant = totaux_par_entreprise(distribution.effectifs, {entreprise: sorted(marques)})[entreprise]
         lignes = calculer_engagements(formulaires, registre, ipc, avant)
         budget = finance.budget_suivant[entreprise]
@@ -267,6 +324,25 @@ def ecritures_chiffre_affaires(periode: int, entreprise: str, portefeuille: Etat
     return ecritures
 
 
+def ecritures_capacite(periode: int, entreprise: str, portefeuille: EtatPortefeuille, capacite: Any) -> list[gl.Ecriture]:
+    """Coût de service par marque (M07 §4.3), capacité inutilisée du parc, investissement de la période."""
+    ecritures: list[gl.Ecriture | None] = []
+    for m in portefeuille.actives(entreprise):
+        c = capacite.couts.get(m.id)
+        if c is None:
+            continue
+        ecritures.append(gl.charge(periode, entreprise, gl.COUT_SERVICE, c["cloud"], "M07", f"cloud {m.id}", m.id))
+        ecritures.append(gl.charge(periode, entreprise, gl.COUT_SERVICE, c["cloud_engagement"], "M07", f"cloud réservé non utilisé {m.id}", m.id))
+        ecritures.append(gl.charge(periode, entreprise, gl.COUT_SERVICE, c["securite"], "M07", f"sécurité {m.id}", m.id))
+        ecritures.append(gl.charge(periode, entreprise, gl.COUT_SERVICE, c["parc_autres"], "M07", f"parc (capital, exploitation) {m.id}", m.id))
+        ecritures.append(gl.amortissement(periode, entreprise, gl.COUT_SERVICE, c["parc_amortissement"], "M07", f"parc (amortissement) {m.id}", m.id))
+    inutile = capacite.inutilise.get(entreprise, {})
+    ecritures.append(gl.charge(periode, entreprise, gl.CAPACITE_INUTILISEE, inutile.get("autres", 0), "M07", "parc inutilisé (capital, exploitation)"))
+    ecritures.append(gl.amortissement(periode, entreprise, gl.CAPACITE_INUTILISEE, inutile.get("amortissement", 0), "M07", "parc inutilisé (amortissement)"))
+    ecritures.append(gl.investissement(periode, entreprise, capacite.investissement.get(entreprise, 0), "M07", "achat de parc GPU"))
+    return [e for e in ecritures if e is not None]
+
+
 def comptabiliser(ctx: Contexte) -> Sortie:
     env: EtatEnvironnement = ctx.courant("env")
     portefeuille: EtatPortefeuille = ctx.courant("portefeuille")
@@ -275,8 +351,10 @@ def comptabiliser(ctx: Contexte) -> Sortie:
     ca, cn, comptes, budgets_suivants = {}, {}, {}, {}
     marche = ctx.courant("marche")
     distribution = ctx.courant("distribution")
+    capacite = ctx.courant("capacite")
     for entreprise, decisions in sorted(ctx.decisions.items()):
         propres = list(ecritures_chiffre_affaires(ctx.periode, entreprise, portefeuille, marche, distribution))
+        propres += ecritures_capacite(ctx.periode, entreprise, portefeuille, capacite)
         for ligne in decisions.engagements:
             e = gl.charge(
                 ctx.periode, entreprise, COMPTE_PAR_CATEGORIE[ligne.categorie], ligne.montant, "M08",

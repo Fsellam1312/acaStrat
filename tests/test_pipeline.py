@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 
+from acastrat.engine import grand_livre as gl
 from acastrat.engine import pipeline
 from acastrat.engine.erreurs import ErreurPipeline
 from acastrat.engine.etat import PROPRIETAIRES
@@ -83,8 +84,14 @@ def test_periode_1_calculee_a_la_main(scenario, registre):
     attendu = en_centimes(5_000_000) + round((13 * 90_000 + 12 * 120_000) * ipc * 100) + en_centimes(1_000_000)
     v = e1.validations["F1"]
     assert v.engagements_avant == v.engagements_apres == attendu
-    charges = sum(e.montant for e in e1.ecritures if e.entreprise == "F1" and e.debit != "groupe:compte_courant")
+    charges = sum(e.montant for e in e1.ecritures if e.entreprise == "F1" and e.module == "M08" and e.debit != gl.GROUPE)
     assert charges == attendu
+    # coûts de service et parc inutilisé (M07), hors investissement (actif)
+    cap = e1.sous_etat("capacite")
+    service = sum(v for b in ("F1-D-01", "F1-D-02") for v in cap.couts[b].values()) + sum(cap.inutilise["F1"].values())
+    assert service == sum(
+        e.montant for e in e1.ecritures if e.entreprise == "F1" and e.module == "M07" and e.debit != gl.PARC
+    ) > 0
     # chiffre d'affaires = Σ ventes × prix net, au centime près par marque et par canal
     marche = e1.sous_etat("marche")
     pn = e1.sous_etat("distribution").prix_nets
@@ -94,9 +101,9 @@ def test_periode_1_calculee_a_la_main(scenario, registre):
     )
     fin = e1.sous_etat("finance")
     assert fin.chiffre_affaires["F1"] == ca > 0
-    assert fin.contribution_nette["F1"] == ca - attendu
+    assert fin.contribution_nette["F1"] == ca - attendu - service
     plancher, plafond = round(5_000_000 * ipc * ipc * 100), round(30_000_000 * ipc * ipc * 100)
-    assert fin.budget_suivant["F1"] == min(max(round(0.2 * (ca - attendu)), plancher), plafond)
+    assert fin.budget_suivant["F1"] == min(max(round(0.2 * (ca - attendu - service)), plancher), plafond)
 
 
 def test_coupes_et_reconduction(scenario, registre):

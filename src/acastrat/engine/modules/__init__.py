@@ -42,7 +42,7 @@ DECLARATIONS: tuple[Declaration, ...] = (
         ("env", "demande", "portefeuille", "perceptions", "communication", "distribution", "capacite"),
         m01_choix.executer,
     ),
-    Declaration("M07b", 9, "Coûts du calcul", ("capacite",), ("capacite", "marche"), sans_effet, implemente=False),
+    Declaration("M07b", 9, "Coûts du calcul", ("capacite",), ("env", "portefeuille", "capacite", "marche"), m07_capacite.executer_reglement),
     Declaration("M06b", 10, "Achèvement R&D", ("portefeuille",), ("env", "portefeuille"), sans_effet, implemente=False),
     Declaration(
         "M08b", 11, "Comptabilité et budget", ("finance",),

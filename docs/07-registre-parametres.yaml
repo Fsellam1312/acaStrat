@@ -272,15 +272,18 @@ m07:
   cumul_demarrage:     {sym: "C_floor", desc: "cumul de démarrage de la courbe d'expérience", classe: E, unite: sieges, valeur: 25000, bornes: [10000, 100000], statut: indicatif}
   plancher_intensite:  {sym: "ι", desc: "plancher d'optimisation (I ≥ ι · I^0)", classe: E, valeur: 0.4, bornes: [0.3, 0.6], statut: indicatif}
   transfert_experience: {sym: "χ^tr", desc: "transfert d'expérience entre projets", classe: E, valeur: 0.3, bornes: [0.0, 0.6], statut: indicatif}
+  volume_reference:    {desc: "volume de référence de l'intensité de base (I^0 vaut pour les 100 000 premiers sièges)", classe: S, unite: sieges, valeur: 100000, statut: fixe, source: "Markstrat"}
   depassement_plan:    {desc: "ventes maximales en multiple du plan (K = 1,2 · Pl)", classe: S, valeur: 1.2, statut: fixe, source: "Markstrat (±20 %)"}
   engagement_cloud:    {desc: "part minimale de la réservation cloud facturée", classe: S, valeur: 0.8, statut: fixe, source: "Markstrat (±20 %)"}
   prime_demande:       {sym: "π^dem", desc: "prime du calcul à la demande", classe: S, valeur: 0.4, bornes: [0.2, 0.8], statut: indicatif}
   part_fixe_opex:      {sym: "ο", desc: "part fixe de l'exploitation du parc", classe: E, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif}
   duree_vie_parc:      {desc: "durée de vie et d'amortissement du parc", classe: S, unite: ans, valeur: 3, statut: fixe}
+  cout_cloud_initial:  {sym: "c^res_0", desc: "prix du calcul cloud réservé en période 0", classe: S, unite: "€ / UC", valeur: null, statut: a_calibrer}
+  opex_initial:        {sym: "opex_0", desc: "coût d'exploitation du parc par UC en période 0", classe: S, unite: "€ / UC", valeur: null, statut: a_calibrer, note: "le prix d'achat du parc par UC s'en déduit avec ratio_cout_parc_cloud (M07 §4.4)"}
   ratio_cout_parc_cloud: {desc: "coût complet par UC du parc à pleine utilisation / coût cloud réservé", classe: S, valeur: 0.65, bornes: [0.55, 0.75], statut: indicatif, note: "donne un seuil de rentabilité d'utilisation ≈ 65–70 %"}
   plafond_invest_min:  {sym: "K_min", desc: "plafond d'investissement minimal", classe: E, unite: "€", valeur: null, statut: a_calibrer}
   plafond_invest_ratio: {sym: "θ_K", desc: "plafond d'investissement en fraction du CA de t−1", classe: E, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif}
-  surcout_securite:    {sym: "c^sec_m, n_sec", desc: "surcoût d'infrastructure de la sécurité / conformité (convexe)", classe: S, valeur: {n_sec: 2, c_sec: null}, statut: a_calibrer}
+  surcout_securite:    {sym: "c^sec_m, n_sec", desc: "surcoût d'infrastructure de la sécurité / conformité (convexe) : {n_sec, c_sec: {marché: € par siège au niveau 10}}", classe: S, valeur: {n_sec: 2, c_sec: null}, indexe: true, statut: a_calibrer}
   cout_capital:        {voir: m10.cout_capital_groupe}
 
 # -----------------------------------------------------------------------------
@@ -349,6 +352,7 @@ m10:
   pression_prix:       {sym: "d_s", desc: "pression de scénario sur les prix, par segment", classe: S, valeur: null, statut: a_calibrer}
   baisse_calcul:       {sym: "g_c", desc: "baisse tendancielle annuelle du prix du calcul", classe: S, valeur: null, bornes: [0.05, 0.10], statut: a_calibrer}
   saut_generation_gpu: {sym: "φ_gen", desc: "baisse du prix du calcul à une nouvelle génération", classe: S, valeur: null, bornes: [0.30, 0.40], statut: a_calibrer}
+  generations_gpu:     {desc: "périodes d'arrivée d'une nouvelle génération de GPU (annoncées dans le scénario)", classe: S, valeur: [], statut: indicatif, note: "les événements console arrivent avec l'incrément E10"}
   alternatives_gratuites: {sym: "Φ_t", desc: "trajectoire de qualité des alternatives gratuites", classe: S, valeur: null, statut: a_calibrer}
   reglementation:
     preavis_defaut:    {desc: "t_e − t_a par défaut", classe: S, unite: periodes, valeur: 2, statut: fixe}
