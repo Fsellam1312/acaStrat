@@ -105,7 +105,8 @@ m01:
   tau_importances:     {sym: "τ_s", desc: "hétérogénéité des importances", classe: E, valeur: null, bornes: [0.2, 0.6], statut: a_calibrer}
   lambda_interieur:    {sym: "λ", desc: "pénalité au-dessus de l'idéal, attribut à optimum intérieur", classe: S, valeur: 1.0, bornes: [0.8, 1.2], statut: indicatif}
   lambda_monotone:     {sym: "λ", desc: "pénalité au-dessus de l'idéal, attribut monotone", classe: S, valeur: 0.1, bornes: [0.05, 0.2], statut: indicatif}
-  ratio_beta_prix:     {sym: "β↑/β↓", desc: "asymétrie de la pénalité de prix (au-dessus / au-dessous du prix idéal)", classe: L, valeur: 2.0, bornes: [1.5, 2.5], statut: indicatif, source: "aversion à la perte ≈ 2 (Kahneman & Tversky 1979)", note: "partiellement inversé pour les segments qui lisent le prix comme un signal de qualité (Indépendants, Grands comptes)"}
+  ratio_beta_prix:     {sym: "β↑/β↓", desc: "asymétrie de la pénalité de prix (au-dessus / au-dessous du prix idéal)", classe: L, valeur: 2.0, bornes: [1.5, 2.5], statut: indicatif, source: "aversion à la perte ≈ 2 (Kahneman & Tversky 1979)", note: "forme linéaire à coude (D17) ; l'inversion pour les segments qui lisent le prix comme un signal de qualité passe par m01.signal_qualite_prix"}
+  signal_qualite_prix: {sym: "σ^Q_s", desc: "lecture du prix comme signal de qualité : 0 = un prix sous le prix idéal est un gain ; 1 = ni gain ni perte ; 2 = perte symétrique", classe: S, valeur: 0.0, bornes: [0.0, 2.0], statut: indicatif, note: "β↓_s = (1 − σ^Q_s) · β↑ / ratio_beta_prix ; Indépendants et Grands comptes > 0"}
   prix_reserve_mediane: {sym: "μ^R", desc: "médiane du prix de réserve, en multiple du prix idéal", classe: S, valeur: null, bornes: [1.3, 2.0], statut: a_calibrer}
   sigma_prix_reserve:  {sym: "σ^R", desc: "dispersion (log) du prix de réserve", classe: E, valeur: null, bornes: [0.1, 0.5], statut: a_calibrer}
   omega_prix:          {sym: "ω_prix", desc: "importance du prix", classe: E, valeur: null, statut: a_calibrer, note: "calée sur l'élasticité-prix cible (cibles.elasticite_prix)"}
@@ -114,6 +115,10 @@ m01:
   theta_commonality:   {sym: "θ_s", desc: "poids du facteur de communauté C-logit (clones)", classe: E, valeur: null, statut: a_calibrer, source: "Cascetta et al. 1996", note: "calé sur cibles.part_deux_clones"}
   mu_echelle:          {sym: "μ_s", desc: "échelle du logit (niveau d'information du segment)", classe: S, valeur: null, statut: a_calibrer, note: "segments informés (Grands comptes, Pionniers) > segments peu informés (Grand public)"}
   alpha_activation:    {sym: "α^act_s", desc: "poids de l'activation dans l'utilité (marques non achetées l'an passé)", classe: E, valeur: null, bornes: [0.0, 0.3], statut: a_calibrer}
+  gamma_non_achat:     {sym: "γ_{s,0}", desc: "inertie de non-adoption (le non-client de l'an passé reste non-client)", classe: E, valeur: null, statut: a_calibrer}
+  psi_similarite:      {sym: "ψ", desc: "exposant de similarité du facteur C-logit", classe: E, valeur: null, statut: a_calibrer, source: "Cascetta et al. 1996"}
+  h_similarite:        {sym: "h_s", desc: "distance caractéristique de la similarité entre deux marques", classe: E, valeur: null, statut: a_calibrer}
+  preferences_canaux:  {sym: "π_{s,c}", desc: "préférence de canal par segment (somme 1 par segment)", classe: S, valeur: null, bornes: [0.0, 1.0], statut: a_calibrer}
   remise_canal:        {sym: "δ_c", desc: "remise moyenne par canal : renvoi vers le groupe m04.canaux (champ remise)", voir: m04.canaux}
   cibles:
     elasticite_prix:   {desc: "élasticité-prix propre d'une marque moyenne", plage: [-3.5, -1.5], reference: -2.62, source: "Bijmolt, van Heerde & Pieters 2005"}
@@ -336,6 +341,9 @@ m10:
   transmission_inflation: {sym: "ζ_π", desc: "transmission de l'inflation au prix de référence", classe: E, valeur: 0.8, bornes: [0.5, 1.0], statut: indicatif}
   adaptation_prix_ref: {sym: "α_ref", desc: "adaptation du prix de référence aux prix payés", classe: L, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif, source: "Kalyanaram & Winer 1995 (forme)"}
   variation_prix_ref_max: {desc: "variation annuelle maximale du prix de référence", classe: E, valeur: 0.15, statut: fixe}
+  ideaux_initiaux:     {sym: "z̄_{s,k,0}", desc: "idéaux moyens initiaux par segment et attribut", classe: S, unite: "points 1–7", valeur: null, bornes: [1, 7], statut: a_calibrer}
+  importances_initiales: {sym: "ω̄_{s,k}", desc: "importances moyennes par segment (attributs ; le prix est porté par m01.omega_prix)", classe: S, valeur: null, bornes: [0.0, 10.0], statut: a_calibrer}
+  prix_ideal_initial:  {sym: "p̂_{s,0}", desc: "prix idéal par segment en période 0", classe: S, unite: "€ / siège-année", valeur: null, statut: a_calibrer}
   pression_prix:       {sym: "d_s", desc: "pression de scénario sur les prix, par segment", classe: S, valeur: null, statut: a_calibrer}
   baisse_calcul:       {sym: "g_c", desc: "baisse tendancielle annuelle du prix du calcul", classe: S, valeur: null, bornes: [0.05, 0.10], statut: a_calibrer}
   saut_generation_gpu: {sym: "φ_gen", desc: "baisse du prix du calcul à une nouvelle génération", classe: S, valeur: null, bornes: [0.30, 0.40], statut: a_calibrer}

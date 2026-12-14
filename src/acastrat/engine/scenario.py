@@ -37,6 +37,8 @@ class MarqueInitiale:
     entreprise: str
     marche: str
     nom: str
+    attributs: Mapping[str, float]  # valeurs physiques, dans la plage de chaque attribut
+    notoriete: Mapping[str, float]  # segment du marché -> notoriété initiale
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,6 +82,33 @@ def _exiger(condition: bool, message: str) -> None:
         raise ErreurScenario(message)
 
 
+def _attributs(brut: Any, marche: str, registre: Registre, chemin: str) -> dict[str, float]:
+    definitions = registre.monde["marches"][marche]["attributs"]
+    _exiger(isinstance(brut, Mapping) and set(brut) == set(definitions),
+            f"{chemin}.attributs : valeurs attendues pour {', '.join(definitions)}")
+    sortie = {}
+    for k, d in definitions.items():
+        v = brut[k]
+        bas, haut = d["plage"]
+        _exiger(isinstance(v, (int, float)) and not isinstance(v, bool) and bas <= v <= haut,
+                f"{chemin}.attributs.{k} : {v!r} hors de la plage [{bas}, {haut}]")
+        sortie[k] = float(v)
+    return sortie
+
+
+def _notoriete(brut: Any, marche: str, registre: Registre, chemin: str) -> dict[str, float]:
+    segments = list(registre.monde["marches"][marche]["segments"])
+    if isinstance(brut, Mapping):
+        _exiger(set(brut) == set(segments), f"{chemin}.notoriete : une valeur par segment ({', '.join(segments)})")
+        valeurs = {s: brut[s] for s in segments}
+    else:
+        valeurs = {s: brut for s in segments}
+    for s, v in valeurs.items():
+        _exiger(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1,
+                f"{chemin}.notoriete.{s} : proportion entre 0 et 1 attendue")
+    return {s: float(v) for s, v in valeurs.items()}
+
+
 def depuis_dict(brut: Mapping[str, Any], registre: Registre) -> Scenario:
     """Construit et valide un scénario. `registre` : registre de base (avant surcharges)."""
     _exiger(isinstance(brut, Mapping), "le scénario doit être un dictionnaire")
@@ -118,7 +147,13 @@ def depuis_dict(brut: Mapping[str, Any], registre: Registre) -> Scenario:
         vues.add(m["id"])
         compte[(entreprise, marche)] = compte.get((entreprise, marche), 0) + 1
         _exiger(compte[(entreprise, marche)] <= max_par_marche, f"{entreprise} : plus de {max_par_marche} marques sur {marche}")
-        marques.append(MarqueInitiale(id=m["id"], entreprise=entreprise, marche=marche, nom=str(m.get("nom", m["id"]))))
+        marques.append(
+            MarqueInitiale(
+                id=m["id"], entreprise=entreprise, marche=marche, nom=str(m.get("nom", m["id"])),
+                attributs=_attributs(m.get("attributs"), marche, registre, f"marques[{i}]"),
+                notoriete=_notoriete(m.get("notoriete"), marche, registre, f"marques[{i}]"),
+            )
+        )
     for e in entreprises:
         _exiger(any(m.entreprise == e.id for m in marques), f"{e.id} n'a aucune marque en période 0")
 

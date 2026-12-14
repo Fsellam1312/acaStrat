@@ -67,4 +67,4 @@ Le document de référence d'un module est sa fiche (`docs/06-specification-math
 
 ## 6. Dépendances
 
-Le moteur n'importe que la bibliothèque standard, NumPy et PyYAML (SciPy à venir pour la calibration). L'application en ligne (FastAPI, SQLite, interface React) est construite autour du moteur, jamais dedans. Pas de CDN, pas de service payant, pas de modèle de langage : acaStrat fonctionne hors ligne.
+Le moteur n'importe que la bibliothèque standard, NumPy, SciPy et PyYAML. L'application en ligne (FastAPI, SQLite, interface React) est construite autour du moteur, jamais dedans. Pas de CDN, pas de service payant, pas de modèle de langage : acaStrat fonctionne hors ligne.

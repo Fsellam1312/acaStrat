@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from ..erreurs import ErreurPipeline
 from ..etat import PROPRIETAIRES
-from . import m04_distribution, m08_finance, m10_environnement
+from . import m01_choix, m02_perceptions, m04_distribution, m05_demande, m07_capacite, m08_finance, m10_environnement
 from .contexte import Contexte, Declaration, Sortie, sans_effet
 
 TOUT = ("env", "demande", "portefeuille", "perceptions", "communication", "distribution", "capacite", "marche", "finance")
@@ -22,16 +22,16 @@ TOUT = ("env", "demande", "portefeuille", "perceptions", "communication", "distr
 DECLARATIONS: tuple[Declaration, ...] = (
     Declaration("M08a", 0, "Contrôle des décisions et coupes budgétaires", (), (), m08_finance.controler),
     Declaration("M10", 1, "Environnement", ("env",), (), m10_environnement.executer),
-    Declaration("M05", 2, "Demande de catégorie", ("demande",), ("env",), sans_effet, implemente=False),
+    Declaration("M05", 2, "Demande de catégorie", ("demande",), ("env",), m05_demande.executer),
     Declaration("M06a", 3, "Portefeuille et conformité", ("portefeuille",), ("env",), sans_effet, implemente=False),
-    Declaration("M02", 4, "Perceptions", ("perceptions",), ("env", "portefeuille"), sans_effet, implemente=False),
+    Declaration("M02", 4, "Perceptions", ("perceptions",), ("env", "portefeuille"), m02_perceptions.executer),
     Declaration("M03", 5, "Communication", ("communication",), ("env", "demande"), sans_effet, implemente=False),
     Declaration("M04", 6, "Distribution", ("distribution",), ("env", "communication"), m04_distribution.executer),
-    Declaration("M07a", 7, "Capacité", ("capacite",), ("env", "portefeuille"), sans_effet, implemente=False),
+    Declaration("M07a", 7, "Capacité", ("capacite",), ("env", "portefeuille"), m07_capacite.executer_allocation),
     Declaration(
         "M01", 8, "Choix et ventes", ("marche",),
         ("env", "demande", "portefeuille", "perceptions", "communication", "distribution", "capacite"),
-        sans_effet, implemente=False,
+        m01_choix.executer,
     ),
     Declaration("M07b", 9, "Coûts du calcul", ("capacite",), ("capacite", "marche"), sans_effet, implemente=False),
     Declaration("M06b", 10, "Achèvement R&D", ("portefeuille",), ("env", "portefeuille"), sans_effet, implemente=False),

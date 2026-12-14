@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any
 
+import numpy as np
+
 from .visibilite import CONSOLE, PRIVE, PUBLIC, champ
 
 # Sous-état -> module propriétaire (seul écrivain).
@@ -32,21 +34,41 @@ PROPRIETAIRES: Mapping[str, str] = MappingProxyType(
 
 
 def figer(valeur: Any) -> Any:
-    """Gèle récursivement dictionnaires et listes (immuabilité de l'état)."""
+    """Gèle récursivement dictionnaires, listes et tableaux NumPy (immuabilité de l'état)."""
     if isinstance(valeur, Mapping):
         return MappingProxyType({k: figer(v) for k, v in sorted(valeur.items())})
     if isinstance(valeur, (list, tuple)):
         return tuple(figer(v) for v in valeur)
+    if isinstance(valeur, np.ndarray):
+        copie = np.array(valeur, copy=True)
+        copie.flags.writeable = False
+        return copie
     return valeur
 
 
 @dataclasses.dataclass(frozen=True)
 class EtatEnvironnement:
-    """M10. Indice des prix de la période et de la suivante (coûts publiés à l'avance)."""
+    """M10. Macroéconomie, indice des prix (coûts publiés à l'avance) et besoins des segments."""
 
     inflation: float = champ(PUBLIC)
     ipc: float = champ(PUBLIC)
     ipc_suivant: float = champ(PUBLIC)
+    croissance_pib: float = champ(PUBLIC)  # y_t
+    alternatives_gratuites: float = champ(CONSOLE)  # Φ_t
+    ideaux: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # segment -> attribut -> z̄ (1–7)
+    importances: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # segment -> attribut -> ω̄
+    prix_ideal: Mapping[str, float] = champ(CONSOLE)  # segment -> p̂ (€ / siège-année)
+
+
+@dataclasses.dataclass(frozen=True)
+class EtatDemande:
+    """M05. Taille et maturité des segments (par segment ; les noms de segments sont uniques)."""
+
+    population: Mapping[str, float] = champ(CONSOLE)  # M_{s,t}
+    eveil: Mapping[str, float] = champ(CONSOLE)  # A_{s,t}
+    potentiel: Mapping[str, float] = champ(CONSOLE)  # P_{s,t} = M · A
+    v0: Mapping[str, float] = champ(CONSOLE)  # attrait de l'option extérieure
+    v0_ref: Mapping[str, float] = champ(CONSOLE)  # ancre calibrée en période 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -57,6 +79,7 @@ class Marque:
     nom: str = champ(PUBLIC)
     periode_lancement: int = champ(PUBLIC)
     statut: str = champ(PUBLIC)  # "active" | "retiree"
+    attributs: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # valeurs physiques x_{b,k}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -72,13 +95,62 @@ class EtatPortefeuille:
 
 
 @dataclasses.dataclass(frozen=True)
+class EtatPerceptions:
+    """M02. Perceptions des marques sur l'échelle 1–7."""
+
+    ancres: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> o = f_k(x)
+    perceptions: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> attribut -> q
+    ecart_promesse: Mapping[str, float] = champ(CONSOLE)  # marque -> G
+
+
+@dataclasses.dataclass(frozen=True)
+class EtatCommunication:
+    """M03. Notoriété et activation (la réponse à la publicité arrive avec l'incrément E3)."""
+
+    notoriete: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> segment -> a
+    activation: Mapping[str, Mapping[str, float]] = champ(CONSOLE)  # marque -> segment -> Act
+    media_effectif: Mapping[str, int] = champ(CONSOLE)  # marque -> M^eff (centimes)
+
+
+@dataclasses.dataclass(frozen=True)
 class EtatDistribution:
-    """M04. Effectifs commerciaux (la couverture arrive avec l'incrément E4)."""
+    """M04. Effectifs commerciaux, couverture et prix nets."""
 
     # marque -> canal -> ETP
     effectifs: Mapping[str, Mapping[str, int]] = champ(PRIVE)
     # entreprise -> canal -> {"recrues": n, "departs": n}
     mouvements: Mapping[str, Mapping[str, Mapping[str, int]]] = champ(PRIVE)
+    # marque -> canal -> couverture [0, 1]
+    couverture: Mapping[str, Mapping[str, float]] = champ(CONSOLE, default_factory=dict)
+    # marque -> canal -> prix net unitaire pn = p (1 − δ_c)(1 − m_c), en euros
+    prix_nets: Mapping[str, Mapping[str, float]] = champ(PRIVE, default_factory=dict)
+
+
+@dataclasses.dataclass(frozen=True)
+class EtatCapacite:
+    """M07. Plafond de sièges servables (le parc et les coûts arrivent avec l'incrément E5)."""
+
+    plafond: Mapping[str, float] = champ(PRIVE)  # marque -> K_b
+
+
+@dataclasses.dataclass(frozen=True)
+class FideliteSegment:
+    """Répartition H_{i,j} de chaque archétype selon la marque achetée (colonne 0 : aucune)."""
+
+    marques: tuple[str, ...] = champ(CONSOLE)
+    h: np.ndarray = champ(CONSOLE)  # (N, 1 + len(marques))
+
+
+@dataclasses.dataclass(frozen=True)
+class EtatMarche:
+    """M01. Fidélité, demande, ventes. Unités : sièges-année."""
+
+    fidelite: Mapping[str, FideliteSegment] = champ(CONSOLE)  # segment -> H
+    demande: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(CONSOLE)  # marque -> segment -> canal -> D
+    ventes: Mapping[str, Mapping[str, Mapping[str, float]]] = champ(PRIVE)  # marque -> segment -> canal -> Q
+    ventes_perdues: Mapping[str, float] = champ(PRIVE)  # marque -> L
+    reports_recus: Mapping[str, float] = champ(CONSOLE)  # marque -> ventes issues du second choix
+    prix_payes: Mapping[str, float] = champ(CONSOLE)  # segment -> p̄ (prix client moyen payé)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -100,16 +172,25 @@ class EtatFinance:
     budget_suivant: Mapping[str, int] = champ(PRIVE)  # B_{t+1}
 
 
-SOUS_ETATS_CLASSES = (EtatEnvironnement, Marque, EtatPortefeuille, EtatDistribution, CompteResultat, EtatFinance)
+SOUS_ETATS_CLASSES = (
+    EtatEnvironnement, EtatDemande, Marque, EtatPortefeuille, EtatPerceptions, EtatCommunication,
+    EtatDistribution, EtatCapacite, FideliteSegment, EtatMarche, CompteResultat, EtatFinance,
+)
 
 __all__ = [
     "CONSOLE",
     "PROPRIETAIRES",
     "CompteResultat",
+    "EtatCapacite",
+    "EtatCommunication",
+    "EtatDemande",
     "EtatDistribution",
     "EtatEnvironnement",
     "EtatFinance",
+    "EtatMarche",
+    "EtatPerceptions",
     "EtatPortefeuille",
+    "FideliteSegment",
     "Marque",
     "SOUS_ETATS_CLASSES",
     "figer",

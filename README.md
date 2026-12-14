@@ -10,7 +10,9 @@ Simulation de stratégie marketing pour l'enseignement supérieur (Master, MBA).
 
 La conception est dans `docs/` : analyse critique, journal des décisions, GDD, spécification mathématique M01 à M12, registre des paramètres, modèle de données, architecture, ADR.
 
-Le développement suit les incréments de `docs/02-plan-de-developpement.md`. L'incrément **E1** (squelette du moteur) est en place : registre, scénario, graines, état immuable, grand livre, ordre d'exécution, contrôle des décisions, coupes budgétaires, budget de la période suivante, commandes `simuler` et `rejouer`.
+Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
+- **E1** (squelette du moteur) : registre, scénario, graines, état immuable, grand livre, ordre d'exécution, contrôle des décisions, coupes budgétaires, budget de la période suivante, commandes `simuler` et `rejouer` ;
+- **E2** (demande et choix sur Dialoq) : population synthétique, modèle de choix (logit à archétypes, option de non-achat, similarité, inertie), rationnement et second choix, demande de catégorie, prix de référence, chiffre d'affaires. Faits stylisés vérifiés : élasticités-prix, substitution non proportionnelle, clones, positionnement, fidélité.
 
 ## Démarrage rapide
 

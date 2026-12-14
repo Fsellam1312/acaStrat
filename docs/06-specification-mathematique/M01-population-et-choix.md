@@ -1,6 +1,6 @@
 # M01 — Population et modèle de choix
 
-> Statut : **v0.1, à valider** (2026-12-14). Fiche la plus structurante du moteur : elle transforme l'offre (produits, prix, notoriété, distribution, capacité) en demande et en ventes par marque, segment et canal.
+> Statut : **v0.2** (2026-12-14) : terme de prix corrigé (D17), état initial précisé (D18). Fiche la plus structurante du moteur : elle transforme l'offre (produits, prix, notoriété, distribution, capacité) en demande et en ventes par marque, segment et canal.
 > Décisions amont : journal Q2, Q3, Q9, Q16, T1, T5, T6 (`01-journal-grilling.md`).
 
 ## 1. Intention pédagogique
@@ -110,11 +110,13 @@ Prix effectif moyen payé par le segment : **p̃_{b,s} = p_b · Σ_c π_{s,c} (1
 
 ```
 x = ln( p̃_{b,s} / p̂_{s,t} )
-d^prix_{i,b} = β^↑_s · max(0, x)²  +  β^↓_s · max(0, −x)²
+d^prix_{i,b} = β^↑_s · max(0, x)  −  β^↓_s · max(0, −x)          (forme linéaire à coude, D17)
+β^↓_s = (1 − σ^Q_s) · β^↑_s / ratio_beta_prix
 ```
 
-- β^↑ > β^↓ : être au-dessus du prix attendu coûte plus que d'être en dessous ne rapporte. C'est l'**aversion à la perte autour d'un prix de référence** (Kahneman & Tversky 1979 ; Hardie, Johnson & Fader 1993 ; Kalyanaram & Winer 1995).
-- β^↓ élevé pour les segments qui lisent le prix comme un **signal de qualité** (Grands comptes, Indépendants exigeants) : un prix trop bas y dégrade l'attrait.
+- Au-dessus du prix attendu, l'écart est une **perte** ; en dessous, un **gain**, plus faible : être au-dessus du prix attendu coûte plus que d'être en dessous ne rapporte (ratio ≈ 2). C'est l'**aversion à la perte autour d'un prix de référence** (Kahneman & Tversky 1979 ; Hardie, Johnson & Fader 1993 ; Kalyanaram & Winer 1995). L'utilité décroît avec le prix partout, avec une pente plus forte au-dessus du prix idéal.
+- σ^Q_s mesure la lecture du prix comme un **signal de qualité** (Grands comptes, Indépendants exigeants). À σ^Q = 0, un prix bas est un gain ; à σ^Q = 1, ni gain ni perte ; au-delà de 1, un prix trop bas devient une perte et dégrade l'attrait.
+- *Correction (D17)* : la version 0.1 de la fiche utilisait une pénalité quadratique des deux côtés. Elle rendait tout prix inférieur au prix idéal pénalisant pour tous les segments, et la demande d'une marque bon marché croissait avec son prix.
 - **Prix de réserve** : si p̃_{b,s} > p^max_i, la marque b est **exclue** pour l'archétype i. La demande agrégée décroît alors continûment avec le prix, grâce à la dispersion des p^max_i.
 
 ### 4.4 Utilité systématique
@@ -181,6 +183,10 @@ Pas d'itération supplémentaire : le calcul est borné et déterministe (T6).
 
 ### 4.7 Mise à jour de l'état de fidélité
 
+**Période 0** (D18) : V0 est calibré pour que la part d'acheteurs égale la pénétration de référence du segment (M05 §4.2), et H est la **distribution stationnaire** de la chaîne de fidélité de chaque archétype face à l'offre initiale (le non-achat étant accessible depuis tout état, elle est unique).
+
+**Périodes suivantes** :
+
 ```
 H_{i,b,t} = part de l'archétype i servie par b en t (après contrainte et report)
 H_{i,0,t} = 1 − Σ_b H_{i,b,t}
@@ -202,7 +208,8 @@ Classes : **L** = littérature (ordre de grandeur), **S** = donnée de scénario
 | ω̄_{s,k}, τ_s | importances et hétérogénéité | S / E | τ ∈ [0,2 ; 0,6] |
 | λ_{s,k} | asymétrie au-dessus de l'idéal | S | 1 (intérieur) ; 0,05–0,2 (monotone) |
 | p̂_{s,0} | prix idéal | S | par segment |
-| β^↑_s, β^↓_s | asymétrie prix | L (sens) / E (valeur) | β^↑/β^↓ ≈ 2 (aversion à la perte ≈ 2 : Kahneman & Tversky) ; inversé partiellement pour les segments qui lisent le prix comme un signal de qualité |
+| β^↑_s, β^↓_s | asymétrie prix | L (sens) / E (valeur) | β^↑/β^↓ ≈ 2 (aversion à la perte ≈ 2 : Kahneman & Tversky) |
+| σ^Q_s | prix lu comme signal de qualité | S | 0 (Grand public, Étudiants, PME) ; 0,5 à 1,5 (Indépendants, Grands comptes) |
 | μ^R_s, σ^R_s | distribution des prix de réserve | S / E | médiane ≈ 1,3 à 2 fois p̂ |
 | ω_{prix} | importance du prix | E | calibrée pour l'élasticité cible (§8) |
 | γ_s, γ_{s,0}, ρ, ϑ | inertie, effet du levier de fidélisation, effet de la déception | E | γ tel qu'un concurrent nettement supérieur reprenne 50 % des clients en 2 à 3 ans |

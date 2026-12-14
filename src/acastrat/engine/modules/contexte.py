@@ -10,6 +10,7 @@ import numpy as np
 
 from ..erreurs import ErreurPipeline
 from ..etat import EtatPeriode
+from ..graines import Graines
 from ..registre import Registre
 
 
@@ -53,6 +54,7 @@ class Contexte:
     declaration: Declaration
     _courant: Mapping[str, Any]
     _generateur: Callable[[], np.random.Generator]
+    graines: Graines  # pour les flux qui ne dépendent pas de la période (population)
     decisions_soumises: Mapping[str, Any] | None = None  # étape 0 seulement
     decisions: Mapping[str, Any] | None = None  # décisions appliquées (étapes ≥ 1)
     actions_console: tuple[Any, ...] = ()

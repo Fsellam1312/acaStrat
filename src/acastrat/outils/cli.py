@@ -81,7 +81,9 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         "",
         f"Moteur acaStrat {__version__} · graine {graine} · {len(etats) - 1} période(s).",
         "",
-        "Incrément E1 : pas encore de ventes. Le budget de chaque entreprise retombe donc à son plancher indexé.",
+        "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, choix des clients",
+        "(perceptions = caractéristiques, notoriété constante, couverture complète), capacité (plafond 1,2 × plan), chiffre d'affaires.",
+        "Coûts de service, communication, distribution, R&D, études et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -101,11 +103,37 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
                 f"{euros(v.engagements_avant)} | {euros(v.engagements_apres)} | {len(v.coupes)} | {len(v.ecretages)} | "
                 f"{euros(fin.contribution_nette[f])} | {euros(fin.budget_suivant[f])} |"
             )
+        lignes += _tableau_marche(etat)
         depassements = [(f, v.depassement_force_commerciale) for f, v in sorted(etat.validations.items()) if v.depassement_force_commerciale]
         if depassements:
             lignes += ["", "Dépassements dus à la force commerciale (jamais coupée) : " + ", ".join(f"{f} {euros(d)}" for f, d in depassements) + "."]
         lignes.append("")
     return "\n".join(lignes)
+
+
+def _sieges(x: float) -> str:
+    return f"{round(x):,}".replace(",", "\u202f")
+
+
+def _tableau_marche(etat: EtatPeriode) -> list[str]:
+    marche = etat.sous_etat("marche")
+    if not marche.ventes:
+        return []
+    portefeuille = etat.sous_etat("portefeuille")
+    comptes = etat.sous_etat("finance").comptes
+    total = {b: sum(sum(c.values()) for c in segs.values()) for b, segs in marche.ventes.items()}
+    lignes = ["", "| Marque | Entreprise | Prix | Ventes (sièges) | Part en volume | Chiffre d'affaires | Ventes perdues |",
+              "|---|---|---:|---:|---:|---:|---:|"]
+    for m in sorted(portefeuille.actives(), key=lambda m: m.id):
+        par_marche = sum(v for b, v in total.items() if any(x.id == b and x.marche == m.marche for x in portefeuille.marques))
+        prix = etat.decisions_appliquees[m.entreprise].formulaires["mix"][m.id]["prix"]
+        ca = comptes[m.entreprise].par_marque[m.id]["chiffre_affaires"] if m.entreprise in comptes else 0
+        part = f"{100 * total.get(m.id, 0.0) / par_marche if par_marche else 0:.1f}".replace(".", ",")
+        lignes.append(
+            f"| {m.id} {m.nom} | {m.entreprise} | {_sieges(prix)} € | {_sieges(total.get(m.id, 0.0))} | "
+            f"{part} % | {euros(ca)} | {_sieges(marche.ventes_perdues.get(m.id, 0.0))} |"
+        )
+    return lignes
 
 
 def ecrire_sorties(sortie: Path, etats: Sequence[EtatPeriode], manifeste: Mapping[str, Any], scenario_id: str, graine: int) -> None:

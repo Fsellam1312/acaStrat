@@ -263,14 +263,29 @@ def budget_suivant(contribution_nette: int, registre: Registre, ipc_suivant: flo
     return min(max(multiplier(contribution_nette, beta), plancher), plafond)
 
 
+def ecritures_chiffre_affaires(periode: int, entreprise: str, portefeuille: EtatPortefeuille, marche: Any, distribution: EtatDistribution) -> list[gl.Ecriture]:
+    """CA_b = Σ_{s,c} Q_{b,s,c} · pn_{b,c} (M08 §4.2), une écriture par marque et par canal."""
+    ecritures = []
+    for m in portefeuille.actives(entreprise):
+        ventes = marche.ventes.get(m.id, {})
+        for canal, pn in sorted(distribution.prix_nets.get(m.id, {}).items()):
+            sieges = sum(v.get(canal, 0.0) for _s, v in sorted(ventes.items()))
+            e = gl.produit(periode, entreprise, en_centimes(sieges * pn), "M08", f"ventes {m.id} {canal}", m.id)
+            if e is not None:
+                ecritures.append(e)
+    return ecritures
+
+
 def comptabiliser(ctx: Contexte) -> Sortie:
     env: EtatEnvironnement = ctx.courant("env")
     portefeuille: EtatPortefeuille = ctx.courant("portefeuille")
     prec_fin: EtatFinance = ctx.precedent.sous_etat("finance")
     ecritures = []
     ca, cn, comptes, budgets_suivants = {}, {}, {}, {}
+    marche = ctx.courant("marche")
+    distribution = ctx.courant("distribution")
     for entreprise, decisions in sorted(ctx.decisions.items()):
-        propres = []
+        propres = list(ecritures_chiffre_affaires(ctx.periode, entreprise, portefeuille, marche, distribution))
         for ligne in decisions.engagements:
             e = gl.charge(
                 ctx.periode, entreprise, COMPTE_PAR_CATEGORIE[ligne.categorie], ligne.montant, "M08",

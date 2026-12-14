@@ -1,4 +1,4 @@
-"""Le moteur est une bibliothèque pure : bibliothèque standard, NumPy et PyYAML seulement.
+"""Le moteur est une bibliothèque pure : bibliothèque standard, NumPy, SciPy et PyYAML seulement.
 
 Aucune dépendance réseau, web, base de données ou service externe.
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import acastrat.engine
 
-AUTORISES = {"numpy", "yaml"}
+AUTORISES = {"numpy", "scipy", "yaml"}
 INTERDITS_STDLIB = {"socket", "http", "urllib", "subprocess", "sqlite3", "asyncio", "random", "time", "datetime"}
 
 
