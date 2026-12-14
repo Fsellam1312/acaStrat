@@ -151,7 +151,14 @@ def preparer(
 ) -> EtatCapacite:
     """Intensités, parc, allocation, réservations et plafonds de la période."""
     marques = {m.id: m for m in portefeuille.actives()}
-    cumul = dict(cumul_initial) if prec is None else {b: prec.cumul.get(b, 0.0) for b in marques}
+    if prec is None:
+        cumul = dict(cumul_initial or {})
+    else:
+        # une marque modifiée (nouveau projet) ne garde qu'une part de son expérience (χ^tr, §4.1)
+        chi = float(registre.valeur("m07.transfert_experience"))
+        cumul = {
+            b: prec.cumul.get(b, 0.0) * (chi if m.periode_modification == periode else 1.0) for b, m in marques.items()
+        }
     intensites, allocation, reservation, parcs, investissement = {}, {}, {}, {}, {}
     for f, d in sorted(formulaires.items()):
         lots = list(parc_initial.get(f, ())) if prec is None else [dict(l) for l in prec.parc.get(f, ())]

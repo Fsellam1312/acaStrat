@@ -83,13 +83,50 @@ class Marque:
     statut: str = champ(PUBLIC)  # "active" | "retiree"
     attributs: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # valeurs physiques x_{b,k}
     intensite_base: float = champ(PUBLIC, default=0.0)  # I^0_b : UC par siège-année pour 100 000 premiers sièges
+    projet: str = champ(PUBLIC, default="")  # projet R&D de base (version de modèle commercialisée)
+    periode_modification: int | None = champ(PUBLIC, default=None)  # dernière modification (nouveau projet)
+    periode_retrait: int | None = champ(PUBLIC, default=None)
+
+
+@dataclasses.dataclass(frozen=True)
+class Projet:
+    """Projet R&D (version de modèle), M06 §3. BR et I_min restent cachés (console) sauf faisabilité."""
+
+    id: str = champ(PRIVE)  # F1-PD-003
+    entreprise: str = champ(PRIVE)
+    marche: str = champ(PRIVE)
+    nom: str = champ(PRIVE)
+    attributs: Mapping[str, float] = champ(PRIVE)  # spécification x (valeurs physiques)
+    intensite_visee: float | None = champ(PRIVE)  # I^req ; None = « minimale »
+    intensite_min: float = champ(CONSOLE)  # I_min(x)
+    intensite_base: float = champ(PRIVE)  # I^0 = max(I^req, I_min), connue à l'achèvement
+    budget_requis: int = champ(CONSOLE)  # BR en centimes, indexé chaque période d'inachèvement
+    depense: int = champ(PRIVE)  # B^cum en centimes
+    statut: str = champ(PRIVE)  # "en_cours" | "acheve" | "abandonne"
+    periode_creation: int = champ(PRIVE)
+    periode_achevement: int | None = champ(PRIVE, default=None)
 
 
 @dataclasses.dataclass(frozen=True)
 class EtatPortefeuille:
-    """M06. Marques commercialisées (les projets R&D arrivent avec l'incrément E6)."""
+    """M06. Marques commercialisées, projets R&D, résultats de faisabilité et d'estimation."""
 
     marques: tuple[Marque, ...] = champ(PUBLIC)
+    projets: tuple[Projet, ...] = champ(PRIVE, default=())
+    # projet -> {periode, intensite_min, budget_requis, budget_restant} (centimes), étude de la période
+    faisabilites: Mapping[str, Mapping[str, Any]] = champ(PRIVE, default_factory=dict)
+    # entreprise -> projet -> estimation immédiate du budget restant (centimes), période courante
+    estimations: Mapping[str, Mapping[str, int]] = champ(PRIVE, default_factory=dict)
+    # projet -> {probabilite, tirage, acheve} : évaluation de fin de période (audit)
+    achevements: Mapping[str, Mapping[str, Any]] = champ(CONSOLE, default_factory=dict)
+    # marque retirée dans la période -> coût de retrait (centimes)
+    couts_retrait: Mapping[str, int] = champ(PRIVE, default_factory=dict)
+
+    def projet(self, ident: str) -> Projet | None:
+        return next((p for p in self.projets if p.id == ident), None)
+
+    def marque(self, ident: str) -> Marque | None:
+        return next((m for m in self.marques if m.id == ident), None)
 
     def actives(self, entreprise: str | None = None) -> tuple[Marque, ...]:
         return tuple(

@@ -36,6 +36,7 @@ from .modules.m03_communication import plans_depuis_formulaires
 from .modules.m04_distribution import calculer as distribution_calculee
 from .modules.m04_distribution import couts_digitaux
 from .modules.m05_demande import ancre_v0, demande_initiale
+from .modules.m06_rd import projets_initiaux
 from .modules.m07_capacite import etat_initial as capacite_initiale
 from .modules.m10_environnement import environnement_initial
 from .monnaie import en_centimes
@@ -49,12 +50,14 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
     Le marché de la période 0 est à l'équilibre de l'offre initiale : V0 est calibré sur la
     pénétration de référence de chaque segment et la fidélité H est la distribution stationnaire.
     """
+    projets, projet_de_base = projets_initiaux(registre, scenario.marques)
     marques = tuple(
         Marque(id=m.id, entreprise=m.entreprise, marche=m.marche, nom=m.nom, periode_lancement=0,
-               statut="active", attributs=figer(dict(m.attributs)), intensite_base=m.intensite_base)
+               statut="active", attributs=figer(dict(m.attributs)), intensite_base=m.intensite_base,
+               projet=projet_de_base[m.id])
         for m in scenario.marques
     )
-    portefeuille = EtatPortefeuille(marques=marques)
+    portefeuille = EtatPortefeuille(marques=marques, projets=tuple(projets))
     appliquees = {}
     for f in scenario.ids_entreprises():
         formulaires = normaliser(scenario.decisions_initiales[f], f, scenario.marques_de(f), registre)

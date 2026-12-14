@@ -3,7 +3,8 @@
 `normaliser` vérifie la structure et les bornes élémentaires, complète les
 formulaires facultatifs et renvoie un dictionnaire canonique. Les règles qui
 dépendent de l'état (écrêtage des prix, budget) relèvent de l'étape 0.
-Les formulaires portefeuille et R&D complets arrivent avec l'incrément E6.
+Les règles qui dépendent du portefeuille (projets existants, noms, limites) relèvent de M06
+(`modules/m06_rd.py`), appelé à l'étape 0.
 """
 
 from __future__ import annotations
@@ -18,6 +19,13 @@ FORMULAIRES = ("portefeuille", "rd", "estimations_immediates", "mix", "force_com
 ETUDES = tuple(f"E{i}" for i in range(1, 15))
 ETUDES_RENFORCABLES = frozenset({"E1", "E2", "E5", "E7"})
 TOLERANCE_REPARTITION = 1e-9
+ACTIONS_PORTEFEUILLE = ("maintenir", "modifier", "lancer", "retirer")
+CHAMPS_PORTEFEUILLE = {
+    "maintenir": {"marque"},
+    "modifier": {"marque", "projet"},
+    "lancer": {"marque", "nom", "marche", "projet"},  # « marque » facultatif : identifiant attribué par le moteur
+    "retirer": {"marque"},
+}
 
 
 def _nombre(x: Any, chemin: str, minimum: float | None = 0.0, maximum: float | None = None, entier: bool = False) -> float | int:
@@ -170,34 +178,18 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
         vues.add(cle)
         etudes.append({"type": et["type"], "marche": et["marche"], "renforce": renforce})
 
-    # -- R&D (budgets seulement en E1) --------------------------------------------------
-    rd = []
-    projets = set()
-    for i, p in enumerate(brut.get("rd", []) or []):
-        chemin = f"rd[{i}]"
-        p = _cles(p, {"projet", "nom", "marche", "nouveau", "x", "intensite_visee", "budget", "faisabilite"}, chemin)
-        if not isinstance(p.get("projet"), str) or p["projet"] in projets:
-            raise ErreurDecision(f"{chemin}.projet", "identifiant de projet manquant ou en double")
-        projets.add(p["projet"])
-        entree = {k: v for k, v in sorted(p.items()) if k not in {"budget", "faisabilite", "nouveau"}}
-        entree["budget"] = float(_nombre(p.get("budget", 0.0), f"{chemin}.budget"))
-        entree["faisabilite"] = bool(p.get("faisabilite", False))
-        entree["nouveau"] = bool(p.get("nouveau", False))
-        rd.append(entree)
-
-    estimations = list(brut.get("estimations_immediates", []) or [])
+    # -- R&D ---------------------------------------------------------------------------
+    rd = lire_rd(brut.get("rd") or [], registre)
+    estimations = brut.get("estimations_immediates", []) or []
+    if not isinstance(estimations, list) or not all(isinstance(e, str) for e in estimations):
+        raise ErreurDecision("estimations_immediates", "liste d'identifiants de projets attendue")
+    if len(set(estimations)) != len(estimations):
+        raise ErreurDecision("estimations_immediates", "projet interrogé deux fois")
     if len(estimations) > registre.valeur("m06.max_estimations"):
         raise ErreurDecision("estimations_immediates", f"au plus {registre.valeur('m06.max_estimations')} par période")
+    estimations = list(estimations)
 
-    portefeuille = []
-    for i, action in enumerate(brut.get("portefeuille", []) or []):
-        chemin = f"portefeuille[{i}]"
-        action = _cles(action, {"marque", "action", "projet", "nom", "marche"}, chemin)
-        if action.get("action") != "maintenir":
-            raise ErreurDecision(f"{chemin}.action", "seule l'action « maintenir » est disponible avant l'incrément E6")
-        if action.get("marque") not in marques:
-            raise ErreurDecision(f"{chemin}.marque", "marque inconnue pour cette entreprise")
-        portefeuille.append({"marque": action["marque"], "action": "maintenir"})
+    portefeuille = lire_portefeuille(brut.get("portefeuille") or [])
 
     return {
         "entreprise": entreprise,
@@ -212,16 +204,96 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
     }
 
 
-def reconduction(precedent: Mapping[str, Any]) -> dict[str, Any]:
-    """Jeu de décisions par défaut (`08` §4.1) : reconduction de la période précédente,
-    sans nouveau lancement, projet, étude ni achat de parc ; les projets en cours gardent leur budget."""
+def lire_portefeuille(brut: Any) -> list[dict[str, Any]]:
+    """Formulaire portefeuille (structure seulement) : maintenir, modifier, lancer, retirer."""
+    if not isinstance(brut, list):
+        raise ErreurDecision("portefeuille", "une liste d'opérations est attendue")
+    sortie = []
+    for i, action in enumerate(brut):
+        chemin = f"portefeuille[{i}]"
+        action = _cles(action, {"marque", "action", "projet", "nom", "marche"}, chemin)
+        nature = action.get("action")
+        if nature not in ACTIONS_PORTEFEUILLE:
+            raise ErreurDecision(f"{chemin}.action", f"action inconnue : {nature!r} ({', '.join(ACTIONS_PORTEFEUILLE)})")
+        champs = CHAMPS_PORTEFEUILLE[nature]
+        superflus = set(action) - champs - {"action"}
+        if superflus:
+            raise ErreurDecision(chemin, f"champ(s) sans objet pour « {nature} » : {', '.join(sorted(superflus))}")
+        obligatoires = champs - {"marque"} if nature == "lancer" else champs
+        for c in sorted(obligatoires):
+            if not isinstance(action.get(c), str) or not action[c].strip():
+                raise ErreurDecision(f"{chemin}.{c}", "texte obligatoire")
+        entree = {"action": nature}
+        entree.update({c: action[c].strip() if c == "nom" else action[c] for c in sorted(champs) if c in action})
+        sortie.append(entree)
+    return sortie
+
+
+def lire_rd(brut: Any, registre: Registre) -> list[dict[str, Any]]:
+    """Formulaire R&D (structure, plages des attributs) : nouveaux projets et projets en cours."""
+    if not isinstance(brut, list):
+        raise ErreurDecision("rd", "une liste de projets est attendue")
+    rd, projets = [], set()
+    for i, p in enumerate(brut):
+        chemin = f"rd[{i}]"
+        p = _cles(p, {"projet", "nom", "marche", "nouveau", "x", "intensite_visee", "budget", "faisabilite", "abandon"}, chemin)
+        if not isinstance(p.get("projet"), str) or p["projet"] in projets:
+            raise ErreurDecision(f"{chemin}.projet", "identifiant de projet manquant ou en double")
+        projets.add(p["projet"])
+        nouveau = bool(p.get("nouveau", False))
+        entree: dict[str, Any] = {
+            "projet": p["projet"],
+            "nouveau": nouveau,
+            "budget": float(_nombre(p.get("budget", 0.0), f"{chemin}.budget")),
+            "faisabilite": bool(p.get("faisabilite", False)),
+            "abandon": bool(p.get("abandon", False)),
+        }
+        if entree["faisabilite"] and entree["budget"] > 0:
+            raise ErreurDecision(chemin, "pendant une étude de faisabilité, le projet ne reçoit pas de budget de développement")
+        if entree["abandon"] and (nouveau or entree["budget"] > 0 or entree["faisabilite"]):
+            raise ErreurDecision(f"{chemin}.abandon", "un projet abandonné ne reçoit ni budget ni étude")
+        if nouveau:
+            marche = p.get("marche")
+            if marche not in registre.monde["marches"]:
+                raise ErreurDecision(f"{chemin}.marche", f"marché inconnu : {marche!r}")
+            if not isinstance(p.get("nom"), str) or not p["nom"].strip():
+                raise ErreurDecision(f"{chemin}.nom", "nom de projet obligatoire")
+            attributs = registre.monde["marches"][marche]["attributs"]
+            x = _cles(p.get("x"), set(attributs), f"{chemin}.x")
+            spec = {}
+            for k, d in attributs.items():
+                bas, haut = d["plage"]
+                spec[k] = float(_nombre(x.get(k), f"{chemin}.x.{k}", bas, haut))
+            visee = p.get("intensite_visee", "minimale")
+            entree.update({
+                "nom": p["nom"].strip(),
+                "marche": marche,
+                "x": spec,
+                "intensite_visee": None if visee == "minimale" else float(_nombre(visee, f"{chemin}.intensite_visee", 1e-9)),
+            })
+        else:
+            superflus = {"nom", "marche", "x", "intensite_visee"} & set(p)
+            if superflus:
+                raise ErreurDecision(chemin, f"spécifications figées pour un projet existant : {', '.join(sorted(superflus))}")
+        rd.append(entree)
+    return rd
+
+
+def reconduction(precedent: Mapping[str, Any], projets_en_cours: set[str] | None = None) -> dict[str, Any]:
+    """Jeu de décisions par défaut (`08` §4.1) : reconduction de la période précédente, sans opération
+    de portefeuille, nouveau projet, étude ni achat de parc. Les projets encore en cours (`projets_en_cours`)
+    gardent le budget de la période précédente ; un projet créé à la période précédente est poursuivi."""
     import copy
 
     d = copy.deepcopy(_degeler(precedent))
     d["portefeuille"] = []
     d["etudes"] = []
     d["estimations_immediates"] = []
-    d["rd"] = [dict(p, faisabilite=False) for p in d.get("rd", []) if not p.get("nouveau")]
+    d["rd"] = [
+        {"projet": p["projet"], "budget": p["budget"]}
+        for p in d.get("rd", [])
+        if not p.get("abandon") and (projets_en_cours is None or p["projet"] in projets_en_cours)
+    ]
     if "capacite" in d:  # un achat de parc n'est jamais reconduit
         d["capacite"] = dict(d["capacite"], achat_parc_uc=0.0)
     return d

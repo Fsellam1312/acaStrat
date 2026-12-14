@@ -1,4 +1,4 @@
-# Scénario de test (incréments E1 à E5).
+# Scénario de test (incréments E1 à E6).
 # 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
@@ -123,6 +123,13 @@ surcharges:
   m10.baisse_calcul: 0.07
   m10.saut_generation_gpu: 0.35
   m10.generations_gpu: [5]
+
+  # --- R&D (E6) ---------------------------------------------------------------------------------
+  # Intensité minimale aux attributs les plus bas ; les marques initiales sont 10 à 30 % au-dessus de leur minimum.
+  m06.intensite_base: {dialoq: 40, codeq: 60}
+  # Budget de base (€ de la période 0) : une mise à jour Dialoq coûte 0,3 à 2 M€, un premier Codeq 5 à 10 M€.
+  m06.budget_base: {dialoq: 150000, codeq: 250000}
+  m06.cout_nouveaute: {nu: {dialoq: 2.0, codeq: 1.5}, premier: {dialoq: 5.0, codeq: 7.0}}
 
 justifications:
   m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."

@@ -25,7 +25,9 @@ def test_normalisation(scenario, registre):
         (lambda d: d.update(etudes=[{"type": "E3", "marche": "dialoq", "renforce": True}]), "etudes[0].renforce"),
         (lambda d: d.update(etudes=[{"type": "E99", "marche": "dialoq"}]), "etudes[0].type"),
         (lambda d: d.update(initiatives=[{"type": "partenaires", "marque": "F2-D-01"}]), "initiatives[0].marque"),
-        (lambda d: d.update(portefeuille=[{"marque": "F1-D-01", "action": "retirer"}]), "portefeuille[0].action"),
+        (lambda d: d.update(portefeuille=[{"marque": "F1-D-01", "action": "vendre"}]), "portefeuille[0].action"),
+            (lambda d: d.update(portefeuille=[{"marque": "F1-D-01", "action": "retirer", "projet": "x"}]), "portefeuille[0]"),
+            (lambda d: d.update(rd=[{"projet": "F1-PD-009", "budget": 1, "faisabilite": True}]), "rd[0]"),
         (lambda d: d.update(inconnu=1), "decisions"),
     ],
 )
@@ -46,5 +48,8 @@ def test_reconduction(scenario, registre):
                {"projet": "P0", "budget": 5e5, "faisabilite": True, "nouveau": False}]
     r = reconduction(d)
     assert r["etudes"] == []
-    assert r["rd"] == [{"projet": "P0", "budget": 5e5, "faisabilite": False, "nouveau": False}]
+    # un projet créé à la période précédente est poursuivi avec le même budget, sans étude
+    assert r["rd"] == [{"projet": "P1", "budget": 1e6}, {"projet": "P0", "budget": 5e5}]
+    # seuls les projets encore en cours sont poursuivis
+    assert reconduction(d, {"P0"})["rd"] == [{"projet": "P0", "budget": 5e5}]
     assert r["mix"] == d["mix"]

@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping, Sequence
+from types import SimpleNamespace
 from typing import Any
 
 from .. import grand_livre as gl
 from ..decisions import normaliser, reconduction
+from ..decisions.schema import lire_portefeuille
 from ..erreurs import ErreurDecision
 from ..etat import (
     DecisionsAppliquees,
@@ -28,6 +30,8 @@ from ..etat import (
 )
 from ..monnaie import en_centimes, en_euros, multiplier, repartir
 from ..registre import Registre
+from . import m06_rd as m06
+from . import m07_capacite as m07
 from .contexte import Contexte, Sortie
 from .m04_distribution import CANAUX_ETP, cout_mouvements, totaux_par_entreprise
 from .m10_environnement import prix_calcul
@@ -191,11 +195,16 @@ def appliquer_coupes_aux_formulaires(formulaires: Mapping[str, Any], lignes: Seq
 # ----------------------------------------------------------------------------------------
 # Étape 0 : contrôle des décisions
 # ----------------------------------------------------------------------------------------
-def _ecreter_prix(formulaires: dict[str, Any], precedent: Mapping[str, Any] | None, variation_max: float) -> list[dict[str, Any]]:
+def _ecreter_prix(
+    formulaires: dict[str, Any], precedent: Mapping[str, Any] | None, variation_max: float, exemptees: frozenset[str] = frozenset()
+) -> list[dict[str, Any]]:
+    """Variation de prix bornée à ±30 % ; pas de borne l'année d'une modification (M06 §4.6) ni d'un lancement."""
     ecretages = []
     if not precedent:
         return ecretages
     for marque, mix in formulaires["mix"].items():
+        if marque in exemptees:
+            continue
         ancien = precedent["mix"].get(marque, {}).get("prix") if marque in precedent["mix"] else None
         if ancien is None:
             continue
@@ -207,14 +216,16 @@ def _ecreter_prix(formulaires: dict[str, Any], precedent: Mapping[str, Any] | No
     return ecretages
 
 
-def prix_plancher(registre: Registre, marque: str, prec: Any) -> float | None:
+def prix_plancher(registre: Registre, marque: str, prec: Any, cout: float | None = None) -> float | None:
     """Prix conseillé minimal (anti-dumping, M04 §4.5) : pn_{b,c} ≥ coût unitaire estimé (M07 §4.5) dans
-    tout canal où la marque est présente (couverture > 0 en t−1)."""
+    tout canal où la marque est présente (couverture > 0 en t−1). `cout` : coût estimé imposé (marque
+    lancée ou modifiée dans la période, sans historique de coût pour son projet)."""
     capacite = prec.sous_etats.get("capacite")
     distribution = prec.sous_etats.get("distribution")
-    if capacite is None or marque not in capacite.cout_unitaire_estime:
-        return None
-    cout = capacite.cout_unitaire_estime[marque]
+    if cout is None:
+        if capacite is None or marque not in capacite.cout_unitaire_estime:
+            return None
+        cout = capacite.cout_unitaire_estime[marque]
     canaux = registre.groupe("m04.canaux")
     couverture = distribution.couverture.get(marque, {}) if distribution is not None else {}
     presents = [c for c in canaux if couverture.get(c, 0.0) > 0] or ["direct"]
@@ -222,19 +233,47 @@ def prix_plancher(registre: Registre, marque: str, prec: Any) -> float | None:
     return cout / facteur
 
 
-def _anti_dumping(registre: Registre, formulaires: dict[str, Any], soumis: Mapping[str, Any] | None, prec: Any) -> list[dict[str, Any]]:
+def cout_estime_nouveau_projet(registre: Registre, prec: Any, marche: str, projet: Any, cumul: float, plan: float) -> float:
+    """Coût par siège sans historique (M07 §4.5) d'une marque lancée ou modifiée : intensité du projet
+    sur la courbe d'expérience au cumul transféré, au prix du cloud réservé de la période."""
+    env = prec.sous_etat("env")
+    i = m07.intensite(registre, projet.intensite_base, cumul, plan)
+    porteur = SimpleNamespace(marche=marche, attributs=projet.attributs)
+    return m07.estimation_theorique(registre, porteur, i, env.prix_calcul_suivant["cloud"], env.ipc_suivant)
+
+
+def _couts_sans_historique(registre: Registre, prec: Any, ops: Any, formulaires: Mapping[str, Any]) -> dict[str, float]:
+    portefeuille = prec.sous_etat("portefeuille")
+    capacite = prec.sous_etats.get("capacite")
+    chi = float(registre.valeur("m07.transfert_experience"))
+    couts = {}
+    for b, ident in ops.modifiees.items():
+        cumul = chi * (capacite.cumul.get(b, 0.0) if capacite is not None else 0.0)
+        plan = float(formulaires["mix"][b]["plan_capacite"])
+        couts[b] = cout_estime_nouveau_projet(registre, prec, ops.marques[b], portefeuille.projet(ident), cumul, plan)
+    for l in ops.lancees:
+        plan = float(formulaires["mix"][l["marque"]]["plan_capacite"])
+        couts[l["marque"]] = cout_estime_nouveau_projet(registre, prec, l["marche"], portefeuille.projet(l["projet"]), 0.0, plan)
+    return couts
+
+
+def _anti_dumping(
+    registre: Registre, formulaires: dict[str, Any], soumis: Mapping[str, Any] | None, prec: Any, couts: Mapping[str, float] | None = None,
+) -> list[dict[str, Any]]:
     """Un prix soumis sous le plancher est refusé ; un prix par défaut (ou écrêté) est relevé au plancher."""
     releves = []
+    couts = couts or {}
     for marque, mix in sorted(formulaires["mix"].items()):
-        plancher = prix_plancher(registre, marque, prec)
+        plancher = prix_plancher(registre, marque, prec, couts.get(marque))
         if plancher is None or mix["prix"] >= plancher:
             continue
         demande = (soumis or {}).get("mix", {}).get(marque, {}).get("prix")
         if demande is not None and float(demande) < plancher:
+            cout = couts.get(marque, prec.sous_etat("capacite").cout_unitaire_estime.get(marque, 0.0))
             raise ErreurDecision(
                 f"mix.{marque}.prix",
                 f"prix sous le coût de revient estimé : le prix net du canal le moins rémunérateur doit couvrir "
-                f"{prec.sous_etat('capacite').cout_unitaire_estime[marque]:.2f} € par siège (prix minimal {plancher:.2f} €)",
+                f"{cout:.2f} € par siège (prix minimal {plancher:.2f} €)",
             )
         releves.append({"marque": marque, "demande": mix["prix"], "applique": plancher, "motif": "anti_dumping"})
         mix["prix"] = plancher
@@ -270,16 +309,28 @@ def controler(ctx: Contexte) -> Sortie:
     ipc = env.ipc_suivant  # coûts de la période courante, publiés à la période précédente
     variation_max = registre.valeur("partie.max_variation_prix")
 
+    en_cours = {p.id for p in portefeuille.projets if p.statut == m06.EN_COURS}
+    noms_marques: set[str] = set()
+    noms_projets: set[str] = set()
     appliquees, validations = {}, {}
     for entreprise in sorted(e.id for e in ctx.scenario.entreprises):
         marques = {m.id: m.marche for m in portefeuille.actives(entreprise)}
         precedent = prec.decisions_appliquees[entreprise].formulaires if entreprise in prec.decisions_appliquees else None
         soumis = (ctx.decisions_soumises or {}).get(entreprise)
         par_defaut = soumis is None
-        brut = reconduction(precedent) if par_defaut else soumis
-        formulaires = normaliser(brut, entreprise, marques, registre)
-        ecretages = _ecreter_prix(formulaires, precedent, variation_max)
-        ecretages += _anti_dumping(registre, formulaires, brut if not par_defaut else None, prec)
+        brut = reconduction(precedent, en_cours) if par_defaut else soumis
+        # Opérations de portefeuille d'abord : le mix porte sur les marques actives après opérations (M06 §4.6).
+        actions = lire_portefeuille((brut or {}).get("portefeuille") or [])
+        ops = m06.operations(registre, portefeuille, entreprise, actions, ctx.periode, noms_marques)
+        formulaires = normaliser(brut, entreprise, ops.marques, registre)
+        m06.controler_rd(registre, portefeuille, entreprise, formulaires["rd"], formulaires["estimations_immediates"], noms_projets)
+        noms_marques |= {m06.normaliser_nom(l["nom"]) for l in ops.lancees}
+        noms_projets |= {m06.normaliser_nom(p["nom"]) for p in formulaires["rd"] if p["nouveau"]}
+        nouvelles = frozenset(ops.modifiees) | {l["marque"] for l in ops.lancees}
+        ecretages = _ecreter_prix(formulaires, precedent, variation_max, nouvelles)
+        ecretages += _anti_dumping(
+            registre, formulaires, brut if not par_defaut else None, prec, _couts_sans_historique(registre, prec, ops, formulaires)
+        )
         _controler_investissement(registre, formulaires, ctx.periode, finance.chiffre_affaires.get(entreprise, 0), env.ipc_suivant)
         avant = totaux_par_entreprise(distribution.effectifs, {entreprise: sorted(marques)})[entreprise]
         lignes = calculer_engagements(formulaires, registre, ipc, avant)
@@ -343,6 +394,17 @@ def ecritures_capacite(periode: int, entreprise: str, portefeuille: EtatPortefeu
     return [e for e in ecritures if e is not None]
 
 
+def ecritures_portefeuille(periode: int, entreprise: str, portefeuille: EtatPortefeuille) -> list[gl.Ecriture]:
+    """Coût exceptionnel de retrait des marques retirées dans la période (M06 §4.6)."""
+    ecritures = []
+    for m in portefeuille.marques:
+        if m.entreprise == entreprise and m.id in portefeuille.couts_retrait:
+            e = gl.charge(periode, entreprise, gl.EXCEPTIONNELS, portefeuille.couts_retrait[m.id], "M06", f"retrait de {m.id}")
+            if e is not None:
+                ecritures.append(e)
+    return ecritures
+
+
 def comptabiliser(ctx: Contexte) -> Sortie:
     env: EtatEnvironnement = ctx.courant("env")
     portefeuille: EtatPortefeuille = ctx.courant("portefeuille")
@@ -355,6 +417,7 @@ def comptabiliser(ctx: Contexte) -> Sortie:
     for entreprise, decisions in sorted(ctx.decisions.items()):
         propres = list(ecritures_chiffre_affaires(ctx.periode, entreprise, portefeuille, marche, distribution))
         propres += ecritures_capacite(ctx.periode, entreprise, portefeuille, capacite)
+        propres += ecritures_portefeuille(ctx.periode, entreprise, portefeuille)
         for ligne in decisions.engagements:
             e = gl.charge(
                 ctx.periode, entreprise, COMPTE_PAR_CATEGORIE[ligne.categorie], ligne.montant, "M08",

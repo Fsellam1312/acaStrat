@@ -1,6 +1,6 @@
 # M06 — R&D (versions de modèle) et portefeuille de marques
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E6 en §4.8 (journal D24).
 > Décisions amont : journal Q6a, Q6b, Q19, Q20, Q23 (faisabilité et estimation immédiate), T2, T3 ; GDD §3–§4 et §7.
 > Équivalent Markstrat : projets R&D (caractéristiques, coût de base, budget requis caché, achèvement, étude de faisabilité, requête en ligne) et opérations de portefeuille (maintenir, modifier, lancer, retirer). **Transposition quasi directe.**
 
@@ -123,6 +123,36 @@ Le « rôle de la marque » est un texte libre, conservé dans le journal, sans 
 ### 4.7 Conformité réglementaire
 
 Chaque marque porte un statut de conformité vis-à-vis des seuils annoncés par M10 (sécurité pour Dialoq, conformité pour Codeq). La seule manière de devenir conforme est de **modifier** la marque avec un projet qui atteint le seuil ; la publicité ne change pas la réalité (M02). Les conséquences d'une non-conformité sont définies dans M10.
+
+### 4.8 Précisions de lecture (incrément E6)
+
+Choix d'implémentation qui complètent les équations ci-dessus (journal D24).
+
+**Paramètres.** Les poids a_{m,k} (intensité minimale) et b_{m,k} (complexité) dépendent de la catégorie d'intensité de calcul de chaque attribut, déclarée dans le registre (`monde.marches.*.attributs.*.intensite_calcul`) : forte, moyenne, faible, nulle, infrastructure. Le niveau u_k utilise la forme f_k de M02 (logarithmique pour la mémoire, racine pour les intégrations).
+
+**Marques initiales.** Chaque marque du scénario repose sur un projet achevé en période 0 (`F1-PD-001`…), de spécification et d'intensité de base I^0 données par le scénario. Le scénario est refusé si I^0 est sous I_min. Ces projets comptent dans la nouveauté et dans l'expérience R&D.
+
+**Contrôle des décisions (étape 0).**
+- Les opérations de portefeuille sont validées en premier ; le mix et la force commerciale portent sur les marques actives **après** opérations : une marque lancée a son mix dans le même jeu de décisions, une marque retirée n'en a plus.
+- L'identifiant d'une marque lancée est attribué par le moteur (séquence suivante du couple entreprise × marché, jamais réutilisée) ; s'il est fourni, il doit être celui-là.
+- Noms de marques et de projets : uniques sur toute la partie (toutes entreprises, marques retirées comprises), sans tenir compte de la casse ni des espaces. Deux entreprises qui choisissent le même nom dans la même période : la première dans l'ordre des identifiants le garde.
+- L'identifiant d'un nouveau projet est de la forme `F1-PD-003` (lettre du marché) et ne doit pas exister.
+- Une étude de faisabilité exclut un budget de développement la même période ; un projet abandonné ne reçoit ni budget ni étude.
+- « 5 projets actifs par marché et par période » : projets présents dans le formulaire R&D de la période, hors abandons.
+
+**Achèvement.** Seuls les projets qui reçoivent un budget dans la période sont évalués : un projet en sommeil ne tente pas sa chance chaque année. Le tirage est enregistré (probabilité, valeur, résultat) pour l'audit. Le budget requis d'un projet resté inachevé est indexé sur l'indice des prix de la période suivante.
+
+**Faisabilité et estimation.** L'étude donne, en fin de période, I_min, I^0, BR et le budget restant (BR − B^cum). L'estimation immédiate porte sur le budget restant avant les budgets de la période ; son tirage dépend de la graine, de l'entreprise, d'une empreinte de la spécification et de la période. Elle est disponible pour la plateforme avant la soumission (`m06_rd.estimation`) et enregistrée par le moteur pour les projets listés.
+
+**Décisions par défaut.** Les projets encore en cours sont poursuivis avec le budget de la période précédente (y compris un projet créé à la période précédente) ; un projet achevé ou abandonné ne reçoit plus rien.
+
+**Effets d'une modification ou d'un lancement dans les autres modules.**
+- Modification : nouvelle ancre o (M02), apprentissage progressif depuis la perception antérieure ; notoriété, couverture et fidélité conservées ; cumul d'expérience multiplié par χ^tr (M07) ; pas de limite de variation de prix cette année-là.
+- Lancement : perception = réalité, notoriété et fidélité nulles, couverture nulle (visibilité minimale en magasins), cumul d'expérience nul même si le projet sert déjà une autre marque ; pas de limite de variation de prix.
+- Anti-dumping d'une marque lancée ou modifiée : coût théorique du nouveau projet (intensité sur la courbe d'expérience au cumul transféré, prix du cloud réservé, surcoût de sécurité), faute d'historique de coût.
+- Retrait : les clients fidèles passent en non-achat (M01) ; le coût de retrait (C^ret × CA de la marque en t − 1) est une charge exceptionnelle de la division dans la période du retrait ; les commerciaux de la marque qui ne sont pas réaffectés comptent comme départs (M04).
+
+**Reporté.** Le statut de conformité réglementaire (§4.7) arrive avec les événements de M10 (incrément E10), qui publient les seuils.
 
 ## 5. Paramètres
 

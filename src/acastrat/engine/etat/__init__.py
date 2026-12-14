@@ -13,6 +13,7 @@ from .sous_etats import (
     EtatPortefeuille,
     FideliteSegment,
     Marque,
+    Projet,
     figer,
 )
 
@@ -33,6 +34,7 @@ __all__ = [
     "FideliteSegment",
     "LigneEngagement",
     "Marque",
+    "Projet",
     "RapportValidation",
     "figer",
 ]

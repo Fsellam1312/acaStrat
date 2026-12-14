@@ -84,7 +84,8 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         "Modules actifs : contrôle des décisions et budget, environnement, demande de catégorie, perceptions",
         "(apprentissage, publicité, axes de la carte), communication (notoriété, activation), distribution",
         "(couverture des canaux, force commerciale), choix des clients, capacité (plan, effet d'expérience, parc GPU",
-        "et cloud, coûts de service), chiffre d'affaires et contribution. R&D, études et bots arrivent avec les incréments suivants.",
+        "et cloud, coûts de service), R&D et portefeuille (projets, achèvement, lancer, modifier, retirer),",
+        "chiffre d'affaires et contribution. Indice, études, coach et bots arrivent avec les incréments suivants.",
         "",
     ]
     for etat in etats[1:]:
@@ -107,6 +108,7 @@ def rapport(etats: Sequence[EtatPeriode], scenario_id: str, graine: int) -> str:
         lignes += _tableau_marche(etat)
         lignes += _tableau_canaux(etat)
         lignes += _tableau_capacite(etat)
+        lignes += _tableau_rd(etat)
         depassements = [(f, v.depassement_force_commerciale) for f, v in sorted(etat.validations.items()) if v.depassement_force_commerciale]
         if depassements:
             lignes += ["", "Dépassements dus à la force commerciale (jamais coupée) : " + ", ".join(f"{f} {euros(d)}" for f, d in depassements) + "."]
@@ -186,6 +188,35 @@ def _tableau_capacite(etat: EtatPeriode) -> list[str]:
     utilisation = ", ".join(f"{f} {100 * u:.0f} %" for f, u in sorted(cap.utilisation_parc.items()))
     if utilisation:
         lignes += ["", f"Utilisation du parc GPU : {utilisation}."]
+    return lignes
+
+
+STATUTS_PROJET = {"en_cours": "en cours", "acheve": "achevé", "abandonne": "abandonné"}
+
+
+def _tableau_rd(etat: EtatPeriode) -> list[str]:
+    """Opérations de portefeuille de la période et projets R&D créés depuis la période 0."""
+    pf = etat.sous_etat("portefeuille")
+    lignes = []
+    evenements = []
+    for m in pf.marques:
+        if m.periode_lancement == etat.periode:
+            evenements.append(f"lancement de {m.id} {m.nom} ({m.projet})")
+        if m.periode_modification == etat.periode:
+            evenements.append(f"modification de {m.id} {m.nom} ({m.projet})")
+        if m.periode_retrait == etat.periode:
+            evenements.append(f"retrait de {m.id} {m.nom} (coût {euros(pf.couts_retrait.get(m.id, 0))})")
+    if evenements:
+        lignes += ["", "Portefeuille : " + " ; ".join(evenements) + "."]
+    projets = [p for p in pf.projets if p.periode_creation > 0]
+    if not projets:
+        return lignes
+    lignes += ["", "| Projet | Nom | Statut | Dépense cumulée | Budget restant requis | Intensité de base (minimale) |",
+               "|---|---|---|---:|---:|---:|"]
+    for p in projets:
+        restant = euros(max(0, p.budget_requis - p.depense)) if p.statut == "en_cours" else "—"
+        intensite = f"{p.intensite_base:.1f} ({p.intensite_min:.1f})".replace(".", ",") if p.statut == "acheve" else "—"
+        lignes.append(f"| {p.id} | {p.nom} | {STATUTS_PROJET[p.statut]} | {euros(p.depense)} | {restant} | {intensite} |")
     return lignes
 
 
