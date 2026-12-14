@@ -171,7 +171,7 @@ Coût de calcul : N × (B+1) × B × C ≈ 1 000 × 26 × 25 × 4 ≈ 2,6 × 10�
 
 ### 4.6 Contrainte de capacité et second choix
 
-1. M07 fournit la capacité K_b (plan cloud ajusté à ±20 % de D_b, plus la part du parc propre).
+1. M07 fournit le plafond de sièges servables **K_b = 1,2 · Pl_b** (plan de capacité + 20 %, transposition de l'ajustement automatique de Markstrat ; parc propre et cloud confondus).
 2. Si D_b ≤ K_b : Q = D. Sinon, on applique un taux de service **κ_b = K_b / D_b**, identique pour tous les segments et canaux. La demande non servie est U_{b,s,c} = (1 − κ_b) D_{b,s,c}.
 3. **Second choix, en une seule passe** : chaque archétype non servi re-choisit parmi les autres marques selon P_{i,l} / (1 − P_{i,b}), par propriété du logit à ensemble de considération inchangé. Le résultat est ajouté à la demande des autres marques, dans la limite de leur capacité résiduelle. Le reste est **perdu** (reporté sur l'option extérieure).
 4. L_b = demande non servie de b. La part reportée est créditée aux marques concurrentes.

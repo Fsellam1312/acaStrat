@@ -140,4 +140,4 @@ Elles proviennent d'un menu ; leur liste détaillée reste à concevoir (fiche M
 2. Positions initiales des 10 marques Dialoq et asymétries des entreprises (scénario).
 3. Valeurs : tailles et croissances des segments, idéaux et dérives, prix idéaux, coûts, budgets (calibration).
 4. Nombre d'axes de la carte perceptuelle par marché (fiche M02 ; proposition : 3 axes, comme Markstrat).
-5. Règle d'allocation du parc GPU entre marques (proposition : ordre de priorité décidé par l'équipe, puis cloud).
+5. ~~Règle d'allocation du parc GPU~~ : tranchée dans M07 (ordre de priorité choisi par l'équipe, au prorata par défaut, puis cloud).
