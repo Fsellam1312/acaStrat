@@ -1,6 +1,6 @@
 # 00 — Analyse critique initiale du projet acaStrat
 
-> Statut : **document de travail v0.1** (Phase 0). Sert de base de discussion avant les décisions structurantes.
+> Statut : **document de travail v0.1** (Phase 0). **Partiellement remplacé** : les décisions de `01-journal-grilling.md` font foi en cas de conflit (notamment D1, D3, D4, D6, D7, D8 et D9). Sert de base de discussion avant les décisions structurantes.
 > Il sera ensuite décomposé en documents de référence (GDD, spécification mathématique, modèle de données, architecture, ADR).
 
 ## Conventions de statut
