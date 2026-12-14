@@ -1,0 +1,421 @@
+# =============================================================================
+# 07 — Registre des paramètres du moteur
+# =============================================================================
+# Statut : v0.1, à valider (2026-12-14).
+#
+# Rôle : source unique de vérité pour TOUTES les valeurs numériques des
+# fiches M01 à M12 et du GDD. Le moteur charge ce fichier ; un scénario
+# (scenarios/*.yaml, produit en Phase 2) peut surcharger les paramètres de
+# classe S et E, dans les bornes déclarées ici.
+#
+# En cas de divergence :
+#   - les fiches font foi pour les ÉQUATIONS ;
+#   - ce registre fait foi pour les VALEURS et les BORNES.
+#
+# Conventions
+# -----------
+# Chaque paramètre est une entrée :
+#   sym     : symbole utilisé dans la fiche
+#   desc    : sens
+#   classe  : L | S | E | D | T | C (voir « classes » ci-dessous)
+#   unite   : unité (absente si sans dimension)
+#   valeur  : valeur par défaut (null = à fixer en calibration ou par scénario)
+#   bornes  : [min, max] autorisés en calibration ou dans la console ;
+#             une valeur hors bornes est refusée au chargement
+#   statut  : fixe | indicatif | a_calibrer
+#   indexe  : true si le montant suit l'IPC (M10 §4.1)
+#   source  : référence de littérature ou de Markstrat, si utile
+#   note    : précision
+#
+# Les clés sont en ASCII (snake_case), pour le code. Plusieurs fiches
+# réutilisent les mêmes lettres avec des sens différents (ρ, λ, χ, κ, η,
+# σ, r_50). Dans le code, on utilise TOUJOURS la clé du registre, jamais
+# le symbole seul. Voir la section « collisions_de_symboles » en fin de
+# fichier.
+#
+# Les montants sont en euros courants de la période 0 (indexés si
+# indexe: true).
+# =============================================================================
+
+meta:
+  version: "0.1"
+  date: "2026-12-14"
+  statut: a_valider
+  monnaie: EUR
+  pas_de_temps: annee
+
+classes:
+  L: "Littérature : ordre de grandeur ou forme établis par la recherche empirique. Modifiable seulement avec justification écrite."
+  S: "Scénario : donnée du monde de jeu (tailles, préférences, coûts). Peut varier d'un scénario à l'autre."
+  E: "Équilibrage : coefficient réglé par la calibration (10-protocole-calibration.md)."
+  D: "Dérivé : calculé à l'initialisation à partir d'autres paramètres et d'une cible (jamais saisi)."
+  T: "Technique : précision numérique, performance ; sans effet de game design voulu."
+  C: "Console : réglé par l'enseignant pour une session, dans les bornes."
+
+# -----------------------------------------------------------------------------
+# Partie et monde (journal Q2, Q3, Q8, Q19, Q24 ; GDD §2 à §6)
+# -----------------------------------------------------------------------------
+partie:
+  nb_entreprises:      {sym: "F", desc: "entreprises en concurrence", classe: C, valeur: 5, bornes: [4, 6], statut: fixe, source: "journal Q19"}
+  nb_tours:            {desc: "périodes jouées après la période 0", classe: C, valeur: 8, bornes: [5, 10], statut: fixe, source: "journal Q19 ; profils 03 §5"}
+  marques_dialoq_initiales: {desc: "marques Dialoq par entreprise en période 0", classe: S, valeur: 2, bornes: [1, 3], statut: fixe}
+  marques_codeq_initiales:  {desc: "marques Codeq en période 0", classe: S, valeur: 0, bornes: [0, 0], statut: fixe, note: "Codeq est ouvert en R&D dès le départ, sans marque"}
+  depart_identique:    {desc: "toutes les entreprises démarrent avec des positions équivalentes", classe: C, valeur: false, statut: fixe}
+  population_pays:     {desc: "habitants du pays fictif", classe: S, unite: habitants, valeur: 65000000, statut: indicatif, source: "journal Q24"}
+  max_marques_par_marche: {desc: "plafond de marques par entreprise et par marché", classe: S, valeur: 5, statut: fixe, source: "Markstrat"}
+  max_initiatives:     {desc: "initiatives par entreprise et par période", classe: S, valeur: 3, statut: fixe, source: "Markstrat Digital"}
+  max_variation_prix:  {desc: "variation maximale du prix conseillé d'une période à l'autre (écrêtage)", classe: S, valeur: 0.30, statut: fixe, source: "Markstrat"}
+  max_dimensions_objectif_perceptuel: {desc: "dimensions par objectif perceptuel", classe: S, valeur: 2, statut: fixe, source: "Markstrat"}
+
+monde:
+  marches:
+    dialoq:
+      nom: "Dialoq (assistants conversationnels)"
+      statut_marche: etabli
+      attributs:
+        raisonnement: {nom: "Profondeur de raisonnement", unite: indice, plage: [1, 10], type: interieur, f_k: lineaire,     intensite_calcul: forte}
+        ton:          {nom: "Ton (sobre → chaleureux)",   unite: indice, plage: [1, 10], type: nominal,   f_k: lineaire,     intensite_calcul: nulle}
+        prudence:     {nom: "Prudence",                    unite: indice, plage: [1, 10], type: interieur, f_k: lineaire,     intensite_calcul: faible}
+        memoire:      {nom: "Mémoire de contexte",         unite: k_tokens, plage: [8, 1000], type: monotone, f_k: logarithmique, intensite_calcul: forte}
+        securite:     {nom: "Sécurité des données",        unite: indice, plage: [1, 10], type: monotone,  f_k: lineaire,     intensite_calcul: infrastructure, regulable: true}
+      segments: [grand_public, etudiants, independants, pme, grands_comptes]
+      axes_carte: [accessibilite, puissance, confiance]
+    codeq:
+      nom: "Codeq (assistants de code)"
+      statut_marche: emergent
+      attributs:
+        autonomie:    {nom: "Autonomie",                   unite: indice, plage: [1, 10], type: interieur, f_k: lineaire,     intensite_calcul: forte}
+        precision:    {nom: "Précision",                   unite: pourcent, plage: [20, 90], type: monotone, f_k: lineaire,    intensite_calcul: forte}
+        integrations: {nom: "Intégrations",                unite: nombre, plage: [3, 40], type: monotone,  f_k: racine,       intensite_calcul: faible}
+        vitesse:      {nom: "Vitesse",                     unite: indice, plage: [1, 10], type: interieur, f_k: lineaire,     intensite_calcul: moyenne}
+        conformite:   {nom: "Conformité et sécurité",      unite: indice, plage: [1, 10], type: monotone,  f_k: lineaire,     intensite_calcul: infrastructure, regulable: true}
+      segments: [pionniers, startups, equipes_entreprise]
+      axes_carte: [accessibilite, autonomie, maitrise]
+  echelle_perceptuelle: [1, 7]
+  echelle_carte: [-10, 10]
+  canaux: [direct, app, grands_comptes, integrateurs]
+  categories_media: [traditionnels, evenements, digital_payant, contenus, rp_influence]
+
+# -----------------------------------------------------------------------------
+# M01 — Population et choix
+# -----------------------------------------------------------------------------
+m01:
+  n_archetypes:        {sym: "N_s", desc: "archétypes par segment", classe: T, valeur: 1000, bornes: [500, 8000], statut: indicatif, note: "test de convergence N = 1 000 contre N = 8 000"}
+  sigma_ideal:         {sym: "σ_{s,k}", desc: "dispersion des idéaux individuels", classe: S, unite: "points 1–7", valeur: null, bornes: [0.3, 1.2], statut: a_calibrer}
+  tau_importances:     {sym: "τ_s", desc: "hétérogénéité des importances", classe: E, valeur: null, bornes: [0.2, 0.6], statut: a_calibrer}
+  lambda_interieur:    {sym: "λ", desc: "pénalité au-dessus de l'idéal, attribut à optimum intérieur", classe: S, valeur: 1.0, bornes: [0.8, 1.2], statut: indicatif}
+  lambda_monotone:     {sym: "λ", desc: "pénalité au-dessus de l'idéal, attribut monotone", classe: S, valeur: 0.1, bornes: [0.05, 0.2], statut: indicatif}
+  ratio_beta_prix:     {sym: "β↑/β↓", desc: "asymétrie de la pénalité de prix (au-dessus / au-dessous du prix idéal)", classe: L, valeur: 2.0, bornes: [1.5, 2.5], statut: indicatif, source: "aversion à la perte ≈ 2 (Kahneman & Tversky 1979)", note: "partiellement inversé pour les segments qui lisent le prix comme un signal de qualité (Indépendants, Grands comptes)"}
+  prix_reserve_mediane: {sym: "μ^R", desc: "médiane du prix de réserve, en multiple du prix idéal", classe: S, valeur: null, bornes: [1.3, 2.0], statut: a_calibrer}
+  sigma_prix_reserve:  {sym: "σ^R", desc: "dispersion (log) du prix de réserve", classe: E, valeur: null, bornes: [0.1, 0.5], statut: a_calibrer}
+  omega_prix:          {sym: "ω_prix", desc: "importance du prix", classe: E, valeur: null, statut: a_calibrer, note: "calée sur l'élasticité-prix cible (cibles.elasticite_prix)"}
+  gamma_inertie:       {sym: "γ_s", desc: "inertie (avantage du produit acheté l'an passé)", classe: E, valeur: null, statut: a_calibrer, note: "calée sur cibles.perte_clients_superieur"}
+  theta_deception:     {sym: "ϑ", desc: "effet de l'écart de promesse G sur l'inertie", classe: E, valeur: null, bornes: [0.0, 2.0], statut: a_calibrer}
+  theta_commonality:   {sym: "θ_s", desc: "poids du facteur de communauté C-logit (clones)", classe: E, valeur: null, statut: a_calibrer, source: "Cascetta et al. 1996", note: "calé sur cibles.part_deux_clones"}
+  mu_echelle:          {sym: "μ_s", desc: "échelle du logit (niveau d'information du segment)", classe: S, valeur: null, statut: a_calibrer, note: "segments informés (Grands comptes, Pionniers) > segments peu informés (Grand public)"}
+  alpha_activation:    {sym: "α^act_s", desc: "poids de l'activation dans l'utilité (marques non achetées l'an passé)", classe: E, valeur: null, bornes: [0.0, 0.3], statut: a_calibrer}
+  remise_canal:        {sym: "δ_c", desc: "remise moyenne par canal (aussi utilisée par M04)", classe: S, voir: m04.canaux}
+  cibles:
+    elasticite_prix:   {desc: "élasticité-prix propre d'une marque moyenne", plage: [-3.5, -1.5], reference: -2.62, source: "Bijmolt, van Heerde & Pieters 2005"}
+    part_deux_clones:  {desc: "part de deux clones identiques en multiple de la part d'une marque seule", plage: [1.2, 1.4]}
+    perte_clients_superieur: {desc: "part des clients perdus en 3 périodes face à un concurrent nettement supérieur", min: 0.5}
+    convergence:       {desc: "écart de parts entre N = 1 000 et N = 8 000", max_points: 0.5}
+
+# -----------------------------------------------------------------------------
+# M02 — Perceptions et positionnement
+# -----------------------------------------------------------------------------
+m02:
+  u0_apprentissage:    {sym: "u_0", desc: "apprentissage spontané de la réalité, par an", classe: E, valeur: 0.4, bornes: [0.2, 0.6], statut: indicatif}
+  n_part_de_voix:      {sym: "n_Π", desc: "forme (Hill) de la réponse à la part de voix", classe: E, valeur: 2, bornes: [1, 3], statut: indicatif, source: "forme : Jin et al. 2017"}
+  r50_qualite_message: {sym: "r_50", desc: "part de recherche publicitaire à mi-effet sur la qualité du message", classe: E, valeur: 0.08, bornes: [0.04, 0.15], statut: indicatif, source: "Markstrat : 4–8 % / 10–15 %"}
+  n_qualite_message:   {sym: "n_Q", desc: "forme (Hill) de la qualité du message", classe: E, valeur: 2, bornes: [1, 3], statut: indicatif}
+  c_min_coherence:     {sym: "c_min", desc: "coefficient de cohérence minimal (cible mal choisie)", classe: E, valeur: 0.5, bornes: [0.3, 0.8], statut: indicatif}
+  h_c_coherence:       {sym: "h_c", desc: "pente de la cohérence de cible", classe: E, valeur: null, statut: a_calibrer}
+  chi_familiarite:     {sym: "χ", desc: "frein de familiarité (F = 1 − χ · notoriété)", classe: E, valeur: 0.6, bornes: [0.3, 0.8], statut: indicatif}
+  phi_max:             {sym: "φ_max", desc: "fraction maximale de rapprochement de la perception vers l'objectif, par an", classe: E, valeur: 0.6, bornes: [0.3, 0.8], statut: indicatif}
+  sigma_deux_dimensions: {sym: "σ_2", desc: "dilution d'un message sur 2 dimensions", classe: E, valeur: 0.7, bornes: [0.5, 0.9], statut: indicatif}
+  r_retour:            {sym: "r_k", desc: "retour annuel du décalage publicitaire vers la réalité", classe: E, valeur: 0.3, bornes: [0.15, 0.5], statut: indicatif}
+  delta_max_interieur: {sym: "Δ^max", desc: "borne de crédibilité, attribut intérieur", classe: E, unite: "points 1–7", valeur: 1.0, bornes: [0.5, 1.5], statut: indicatif}
+  delta_max_monotone:  {sym: "Δ^max", desc: "borne de crédibilité, attribut monotone", classe: E, unite: "points 1–7", valeur: 0.6, bornes: [0.3, 1.0], statut: indicatif}
+  f_k:
+    lineaire_indice:   "1 + 6·(x − 1)/9"
+    memoire:           "1 + 6·ln(x/8)/ln(1000/8)"
+    precision:         "1 + 6·(x − 20)/70"
+    integrations:      "1 + 6·sqrt((x − 3)/37)"
+  saturations_axes:    {sym: "L_{a,k}", desc: "saturations des axes de la carte (M02 §4.7)", classe: S, valeur: null, statut: a_calibrer}
+
+# -----------------------------------------------------------------------------
+# M03 — Communication et notoriété
+# -----------------------------------------------------------------------------
+m03:
+  part_recherche_max:  {desc: "part maximale de recherche publicitaire", classe: S, valeur: 0.5, statut: fixe}
+  alpha_recherche:     {sym: "α_R", desc: "gain maximal d'efficacité média par la recherche publicitaire", classe: E, valeur: 0.5, bornes: [0.2, 0.8], statut: indicatif}
+  r50_efficacite:      {sym: "r_50", desc: "part de recherche à mi-effet sur l'efficacité média", classe: E, valeur: 0.08, bornes: [0.04, 0.15], statut: indicatif}
+  n_efficacite:        {sym: "n_R", desc: "forme (Hill) de l'efficacité de la recherche", classe: E, valeur: 2, bornes: [1, 3], statut: indicatif}
+  medias:
+    traditionnels:  {adstock: 0.0, debordement: 0.6,  poids_marque: 1.0, poids_conversion: 0.0}
+    evenements:     {adstock: 0.0, debordement: null, poids_marque: null, poids_conversion: null}
+    digital_payant: {adstock: 0.0, debordement: 0.1,  poids_marque: 0.4, poids_conversion: 1.0}
+    contenus:       {adstock: 0.6, debordement: null, poids_marque: null, poids_conversion: null}
+    rp_influence:   {adstock: 0.4, debordement: 0.4,  poids_marque: null, poids_conversion: null}
+  medias_meta:         {desc: "adstock λ_c (L forme / E), débordement sp_c (S), poids w_c et v_c (E) ; null = à calibrer", bornes_adstock: [0.0, 0.7], bornes_debordement: [0.05, 0.7]}
+  habitudes_medias:    {sym: "H_{s,c}", desc: "indice de contact segment × catégorie", classe: S, valeur: null, statut: a_calibrer, note: "profils qualitatifs : GDD §3.2 et §4.2"}
+  cpe_initial:         {sym: "cpe_{c,0}", desc: "coût par millier d'expositions, par catégorie", classe: S, unite: "€ / 1 000 expositions", valeur: null, indexe: true, statut: a_calibrer}
+  eta_congestion:      {sym: "η_d", desc: "congestion du digital payant", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
+  oubli:               {sym: "f_s", desc: "oubli annuel de la notoriété", classe: L, valeur: null, bornes: [0.25, 0.4], statut: a_calibrer}
+  rho_sensibilite:     {sym: "ρ_s", desc: "sensibilité de la notoriété à la pression publicitaire, par segment", classe: S, valeur: null, statut: a_calibrer}
+  encombrement:        {sym: "ξ, Ĝ^ref", desc: "encombrement (part de voix)", classe: E, valeur: null, statut: a_calibrer}
+  nu_spontanee:        {sym: "ν", desc: "notoriété spontanée = assistée^ν", classe: E, valeur: 1.8, bornes: [1.3, 2.5], statut: indicatif}
+  act_ref:             {sym: "Act^ref", desc: "référence de la courbe d'activation", classe: E, valeur: null, statut: a_calibrer}
+  initiatives:
+    reussite_client:   {sym: "ρ", desc: "multiplicateur d'inertie (γ · (1 + ρ))", classe: E, valeur: 0.5, bornes: [0.2, 0.8], cout: "par siège servi", statut: indicatif}
+    partenaires:       {desc: "gain de vitesse de couverture Intégrateurs", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
+    education:         {desc: "pression équivalente (Étudiants, contenus) + petite inertie", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
+    communaute_dev:    {desc: "notoriété Pionniers/Startups + contribution à X (Codeq) en t+1", classe: E, valeur: null, cout: fixe, statut: a_calibrer}
+    certification_securite: {desc: "B ← o sur sécurité ou conformité ; Δ remis à 0", classe: S, valeur: null, cout: fixe, statut: a_calibrer}
+    grand_evenement:   {desc: "pression notoriété sur tout le marché, avec débordement", classe: E, valeur: null, cout: "fixe, élevé", statut: a_calibrer}
+    offre_essai:       {desc: "activation renforcée l'année du lancement ou de la modification", classe: E, valeur: null, cout: "par nouveau client", statut: a_calibrer}
+    couts:             {desc: "coûts de scénario des initiatives", classe: S, valeur: null, indexe: true, statut: a_calibrer}
+  cibles:
+    elasticite_pub_court_terme: {plage: [0.05, 0.2], source: "Sethuraman, Tellis & Briesch 2011"}
+    elasticite_pub_long_terme:  {desc: "environ deux fois l'élasticité de court terme"}
+    initiatives: {desc: "chaque initiative a un retour positif dans au moins un contexte réaliste et négatif dans au moins un autre"}
+
+# -----------------------------------------------------------------------------
+# M04 — Distribution et force commerciale
+# -----------------------------------------------------------------------------
+m04:
+  canaux:
+    direct:         {remise: 0.025, frais_marge: 0.10, couverture_max: 1.0,  entites: null, note: "remise 0 à 5 % (promotions)"}
+    app:            {remise: 0.05,  frais_marge: 0.30, couverture_max: 1.0,  entites: null, note: "couverture = visibilité"}
+    grands_comptes: {remise: 0.15,  frais_marge: 0.0,  couverture_max: 0.9,  entites: 4000, note: "coût = ETP"}
+    integrateurs:   {remise: 0.08,  frais_marge: 0.20, couverture_max: 0.8,  entites: 1500}
+  canaux_meta:         {classe: S, statut: indicatif, bornes_remise: [0.0, 0.25], bornes_frais_marge: [0.0, 0.4]}
+  cout_etp:            {sym: "c^FTE_c", desc: "coût annuel d'un ETP (Grands comptes > Intégrateurs)", classe: S, unite: "€ / an", valeur: null, indexe: true, statut: a_calibrer}
+  cout_recrutement:    {sym: "h", desc: "coût de recrutement en fraction du coût annuel", classe: E, valeur: 0.5, bornes: [0.2, 1.0], statut: indicatif, source: "Markstrat (coûts d'embauche)"}
+  cout_licenciement:   {sym: "l", desc: "coût de licenciement en fraction du coût annuel", classe: E, valeur: 1.0, bornes: [0.5, 1.5], statut: indicatif}
+  productivite_recrue: {sym: "ψ_new", desc: "productivité d'une recrue la première année", classe: E, valeur: 0.5, bornes: [0.3, 0.8], statut: indicatif}
+  reponse_couverture:  {sym: "β^F, β^G, β^B_APP, β^pull", desc: "réponse de la couverture aux ETP, à la pression publicitaire, au budget magasins et au pull", classe: E, valeur: null, statut: a_calibrer, note: "calés sur cibles.elasticite_force_vente"}
+  attrition:           {sym: "δ^att_c", desc: "attrition de base de la couverture", classe: E, valeur: {grands_comptes: 0.15, integrateurs: 0.2, app: 0.5}, statut: indicatif}
+  acceleration_sans_etp: {sym: "μ^F", desc: "accélérateur d'attrition sans ETP", classe: E, valeur: 2.0, bornes: [1.0, 4.0], statut: indicatif}
+  acceleration_marge:  {sym: "μ^m", desc: "accélérateur d'attrition par compression des marges", classe: E, valeur: null, statut: a_calibrer}
+  acceleration_conflit: {sym: "μ^conf", desc: "accélérateur d'attrition par conflit de canal", classe: E, valeur: null, statut: a_calibrer}
+  seuil_conflit_direct: {sym: "s^seuil", desc: "part du direct dans les ventes B2B au-delà de laquelle naît le conflit de canal", classe: E, valeur: 0.40, bornes: [0.3, 0.6], statut: indicatif}
+  visibilite_initiale_app: {sym: "cov^0_APP", desc: "visibilité minimale d'une nouvelle marque en magasins", classe: E, valeur: 0.1, bornes: [0.0, 0.2], statut: indicatif}
+  cibles:
+    elasticite_force_vente: {plage: [0.2, 0.4], reference: 0.31, source: "Albers, Mantrala & Sridhar 2010"}
+
+# -----------------------------------------------------------------------------
+# M05 — Demande de catégorie
+# -----------------------------------------------------------------------------
+m05:
+  population_initiale: {sym: "M_{s,0}", desc: "population initiale par segment", classe: S, unite: personnes, valeur: null, statut: a_calibrer}
+  tendance:            {sym: "g^base_{s,t}", desc: "croissance tendancielle annuelle", classe: S, valeur: {dialoq: [0.02, 0.12], codeq: [0.03, 0.06]}, statut: indicatif, note: "plage par segment"}
+  elasticite_conjoncture: {sym: "ε_s", desc: "élasticité conjoncturelle", classe: L, valeur: null, bornes: [0.2, 1.5], statut: a_calibrer, note: "faible Grand public ; forte PME"}
+  croissance_min:      {sym: "g_min", desc: "borne basse de croissance annuelle", classe: E, valeur: -0.15, statut: indicatif}
+  croissance_max:      {sym: "g_max", desc: "borne haute de croissance annuelle", classe: E, valeur: 0.30, statut: indicatif}
+  penetration_reference: {desc: "part d'achat cible en période 0, par segment (ancre V0^ref)", classe: S, valeur: null, bornes: [0.05, 0.9], statut: a_calibrer}
+  v0_ref:              {sym: "V0^ref_s", desc: "attrait de référence de l'option extérieure", classe: D, note: "calculé à l'initialisation pour atteindre penetration_reference"}
+  kappa_gratuit:       {sym: "κ_s", desc: "sensibilité aux alternatives gratuites", classe: S, valeur: null, statut: a_calibrer, note: "fort B2C, faible Grands comptes"}
+  zeta_recession:      {sym: "ζ_s", desc: "repli sur le gratuit en ralentissement", classe: E, valeur: null, statut: a_calibrer}
+  pub_primaire_max:    {sym: "g^pub,max_m", desc: "effet maximal de la publicité de l'industrie sur la croissance", classe: L, valeur: {dialoq: 0.02, codeq: null}, bornes: [0.0, 0.08], statut: indicatif, note: "plus élevé sur Codeq"}
+  pub_primaire_e50:    {sym: "E_50,m", desc: "pression de l'industrie à mi-effet", classe: E, valeur: null, statut: a_calibrer}
+  bass_innovation:     {sym: "p_s", desc: "coefficient d'innovation (Bass)", classe: L, valeur: null, bornes: [0.02, 0.05], statut: a_calibrer, source: "Sultan, Farley & Lehmann 1990"}
+  bass_imitation:      {sym: "q_s", desc: "coefficient d'imitation (Bass), appliqué à l'usage", classe: E, valeur: null, bornes: [0.6, 0.9], statut: a_calibrer, note: "écart assumé à la littérature (q ≈ 0,38) : rythme rapide, Q10"}
+  eveil_sans_marque:   {sym: "x_0", desc: "éveil de Codeq avant toute marque", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
+  diffusion_max:       {sym: "h_max", desc: "plafond de diffusion annuelle", classe: E, valeur: 0.5, bornes: [0.3, 0.7], statut: indicatif}
+  influence_segments:
+    sym: W
+    classe: S
+    statut: indicatif
+    note: "fort ≈ 0,6 ; moyen ≈ 0,3 ; faible ≈ 0,1 (lignes = influenceurs)"
+    valeur:
+      pionniers:          {pionniers: 0.6, startups: 0.3, equipes_entreprise: 0.1}
+      startups:           {pionniers: 0.1, startups: 0.6, equipes_entreprise: 0.3}
+      equipes_entreprise: {pionniers: 0.0, startups: 0.1, equipes_entreprise: 0.6}
+  cibles:
+    pic_diffusion_codeq: {desc: "tour du pic de diffusion dans le scénario de référence", plage: [5, 6], hypothese: "lancements aux tours 2 et 3"}
+
+# -----------------------------------------------------------------------------
+# M06 — R&D et portefeuille
+# -----------------------------------------------------------------------------
+m06:
+  intensite_base:      {sym: "I^base_m, a_{m,k}", desc: "intensité minimale de calcul selon les attributs", classe: S, valeur: null, statut: a_calibrer}
+  budget_base:         {sym: "B^base_m, b_{m,k}", desc: "budget de base et complexité par attribut", classe: S, valeur: null, indexe: true, statut: a_calibrer}
+  cout_nouveaute:      {sym: "ν_m, Nv^premier_m", desc: "coût de la nouveauté, premier projet d'un marché", classe: E, valeur: null, statut: a_calibrer}
+  pression_cout_kappa: {sym: "κ_c", desc: "surcoût d'un projet proche de l'intensité minimale", classe: E, valeur: 1.5, bornes: [0.5, 3.0], statut: indicatif}
+  pression_cout_eta:   {sym: "η", desc: "exposant de la pression coût", classe: E, valeur: 3, bornes: [2, 5], statut: indicatif}
+  experience_rd:       {sym: "ε", desc: "réduction de coût par projet achevé, Xp = (1 + n)^−ε", classe: L, valeur: 0.15, bornes: [0.05, 0.25], statut: indicatif}
+  fenetre_incertitude: {sym: "w", desc: "fenêtre d'achèvement probabiliste (fraction du budget requis)", classe: E, valeur: 0.1, bornes: [0.05, 0.2], statut: indicatif}
+  cout_faisabilite:    {sym: "F^fs", desc: "coût de l'étude de faisabilité", classe: S, unite: "€", valeur: 100000, indexe: true, statut: indicatif, source: "Markstrat"}
+  biais_estimation:    {sym: "β_m", desc: "surestimation de l'estimation immédiate", classe: E, valeur: {dialoq: 0.15, codeq: 0.30}, bornes: [0.0, 0.4], statut: indicatif, source: "Markstrat : jusqu'à 15 %"}
+  u_lo:                {sym: "U_lo", desc: "borne basse du tirage déterministe de l'estimation", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
+  cout_retrait:        {sym: "C^ret", desc: "coût de retrait d'une marque, en fraction du CA de la dernière période", classe: E, valeur: 0.10, bornes: [0.0, 0.3], statut: indicatif}
+  max_projets_actifs:  {desc: "projets actifs par marché et par période", classe: S, valeur: 5, statut: fixe, source: "Markstrat"}
+  max_estimations:     {desc: "estimations immédiates par période (tous marchés)", classe: S, valeur: 5, statut: fixe, source: "Markstrat"}
+  cibles:
+    mise_a_jour_dialoq: {unite: "€", plage: [300000, 2000000]}
+    premier_codeq:      {unite: "€", plage: [5000000, 10000000]}
+
+# -----------------------------------------------------------------------------
+# M07 — Capacité et coûts
+# -----------------------------------------------------------------------------
+m07:
+  taux_apprentissage:  {sym: "LR", desc: "taux d'apprentissage (coût après doublement du cumul)", classe: L, valeur: 0.80, bornes: [0.75, 0.90], statut: indicatif, source: "Dutton & Thomas 1984 (médiane ≈ 0,8) ; Markstrat 0,85"}
+  cumul_demarrage:     {sym: "C_floor", desc: "cumul de démarrage de la courbe d'expérience", classe: E, unite: sieges, valeur: 25000, bornes: [10000, 100000], statut: indicatif}
+  plancher_intensite:  {sym: "ι", desc: "plancher d'optimisation (I ≥ ι · I^0)", classe: E, valeur: 0.4, bornes: [0.3, 0.6], statut: indicatif}
+  transfert_experience: {sym: "χ^tr", desc: "transfert d'expérience entre projets", classe: E, valeur: 0.3, bornes: [0.0, 0.6], statut: indicatif}
+  depassement_plan:    {desc: "ventes maximales en multiple du plan (K = 1,2 · Pl)", classe: S, valeur: 1.2, statut: fixe, source: "Markstrat (±20 %)"}
+  engagement_cloud:    {desc: "part minimale de la réservation cloud facturée", classe: S, valeur: 0.8, statut: fixe, source: "Markstrat (±20 %)"}
+  prime_demande:       {sym: "π^dem", desc: "prime du calcul à la demande", classe: S, valeur: 0.4, bornes: [0.2, 0.8], statut: indicatif}
+  part_fixe_opex:      {sym: "ο", desc: "part fixe de l'exploitation du parc", classe: E, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif}
+  duree_vie_parc:      {desc: "durée de vie et d'amortissement du parc", classe: S, unite: ans, valeur: 3, statut: fixe}
+  ratio_cout_parc_cloud: {desc: "coût complet par UC du parc à pleine utilisation / coût cloud réservé", classe: S, valeur: 0.65, bornes: [0.55, 0.75], statut: indicatif, note: "donne un seuil de rentabilité d'utilisation ≈ 65–70 %"}
+  plafond_invest_min:  {sym: "K_min", desc: "plafond d'investissement minimal", classe: E, unite: "€", valeur: null, statut: a_calibrer}
+  plafond_invest_ratio: {sym: "θ_K", desc: "plafond d'investissement en fraction du CA de t−1", classe: E, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif}
+  surcout_securite:    {sym: "c^sec_m, n_sec", desc: "surcoût d'infrastructure de la sécurité / conformité (convexe)", classe: S, valeur: {n_sec: 2, c_sec: null}, statut: a_calibrer}
+  cout_capital:        {voir: m10.cout_capital_groupe}
+
+# -----------------------------------------------------------------------------
+# M08 — Finance, budget et indice
+# -----------------------------------------------------------------------------
+m08:
+  part_budget:         {sym: "β_B", desc: "part de la contribution nette allouée au budget de t+1", classe: S, valeur: 0.20, bornes: [0.1, 0.3], statut: fixe, source: "Markstrat"}
+  budget_min:          {sym: "B^min", desc: "plancher du budget", classe: S, unite: "€", valeur: null, indexe: true, statut: a_calibrer, note: "ordre de grandeur de Markstrat : 10 à 20 M€"}
+  budget_max:          {sym: "B^max", desc: "plafond du budget", classe: S, unite: "€", valeur: null, indexe: true, statut: a_calibrer}
+  ordre_coupes:        {desc: "ordre des coupes automatiques", classe: S, valeur: [medias, recherche_pub, digital_commercial, initiatives, etudes, rd], statut: fixe, note: "la force commerciale n'est jamais coupée"}
+  prets:               {sym: "r^p, n", desc: "taux et durée des prêts", classe: C, valeur: null, statut: fixe, note: "fixés par l'enseignant à l'octroi"}
+  indice:
+    poids:             {classe: C, valeur: {contribution: 0.45, part_valeur: 0.20, croissance: 0.20, renouvellement: 0.15}, statut: fixe, note: "somme = 1 ; publiés"}
+    r_min:             {classe: S, valeur: -0.5, statut: fixe}
+    r_max:             {classe: S, valeur: 3.0, statut: fixe}
+    croissance_ref:    {sym: "g^ref", desc: "croissance de référence du CA", classe: S, valeur: null, statut: a_calibrer}
+    cn_ref:            {sym: "CN^ref", desc: "contribution d'une entreprise moyenne en t = 0 (indexée)", classe: D}
+    horizon_renouvellement: {desc: "ancienneté maximale d'une marque « renouvelée »", classe: S, unite: periodes, valeur: 3, statut: fixe}
+    part_renouvellement_ref: {desc: "part du CA renouvelé qui donne R4 = 1", classe: S, valeur: 0.5, statut: indicatif}
+    fin_de_partie_moyenne: {desc: "périodes de la moyenne qui remplace les dépenses du dernier tour", classe: S, valeur: 3, statut: fixe}
+
+# -----------------------------------------------------------------------------
+# M09 — Études de marché
+# -----------------------------------------------------------------------------
+m09:
+  echantillons:        {classe: S, statut: indicatif, valeur: {E1: 3000, E2: 800, E3: 1500, E4_points_par_canal: 400, E5: 600, E6: 200, E7: 300, E10: 1000}}
+  echantillon_renforce: {desc: "option ×taille / ×coût pour E1, E2, E5, E7", classe: S, valeur: {taille: 4, cout: 2.5}, statut: indicatif}
+  part_budget_catalogue: {desc: "coût du catalogue complet en part d'un budget moyen", classe: S, valeur: null, bornes: [0.05, 0.08], statut: a_calibrer}
+  prix_etudes:         {desc: "prix de chaque étude, par marché", classe: S, unite: "€", valeur: null, indexe: true, statut: a_calibrer}
+  sigma_reponse:       {desc: "erreurs de réponse par type de question (et par segment via μ_s)", classe: E, valeur: null, statut: a_calibrer}
+  desirabilite_sociale: {sym: "δ_SD", desc: "surdéclaration de l'importance de la sécurité / conformité", classe: L, valeur: null, bornes: [0.5, 2.0], unite: "points 1–10", statut: a_calibrer, note: "existence : littérature ; valeur : E"}
+  sigma_veille_pub:    {desc: "bruit log-normal de la veille publicitaire (E8)", classe: E, valeur: 0.10, statut: indicatif}
+  sigma_veille_etp:    {desc: "bruit de la veille commerciale, ETP (E9)", classe: E, valeur: 0.10, statut: indicatif}
+  sigma_veille_digital: {desc: "bruit de la veille commerciale, budgets digitaux (E9)", classe: E, valeur: 0.15, statut: indicatif}
+  sigma_audit_ventes:  {desc: "erreur de mesure des ventes par canal (E4)", classe: E, valeur: 0.02, statut: indicatif}
+  sigma_part_de_voix:  {desc: "erreur de mesure de la part de voix (E10)", classe: E, valeur: 0.05, statut: indicatif}
+  delta_experimentation: {sym: "Δ_E", desc: "hausse testée dans les expérimentations E12 et E13", classe: S, valeur: 0.25, statut: indicatif}
+  sigma_extrapolation: {desc: "erreur d'extrapolation du marché test (E12, E13)", classe: E, valeur: 0.15, statut: indicatif}
+  biais_attribution:   {desc: "surestimation du digital payant par l'attribution au dernier contact (E10)", classe: E, valeur: null, statut: a_calibrer}
+  biais_optimisme_codeq: {desc: "optimisme de la prévision Codeq (E14)", classe: E, valeur: null, bornes: [0.1, 0.4], statut: a_calibrer}
+  mds:                 {desc: "carte perceptuelle E6", classe: T, valeur: {dimensions: 3, echelle_dissimilarite: 9, marques_min: 4, initialisations: 8}, statut: indicatif}
+  conjointe:           {desc: "analyse conjointe E7", classe: S, valeur: {plan: L16, niveaux: 4, attributs: "prix + 3 plus importants"}, statut: fixe}
+  cibles:
+    couverture_ic95:   {plage: [0.94, 0.96], graines: 2000}
+    procrustes:        {desc: "corrélation estimée / réelle avec ≥ 5 marques", min: 0.9, frequence_min: 0.9}
+    ordre_conjointe:   {desc: "ordre d'importance correct", frequence_min: 0.8}
+    signe_experimentation: {frequence_min: 0.95}
+
+# -----------------------------------------------------------------------------
+# M10 — Environnement et événements
+# -----------------------------------------------------------------------------
+m10:
+  inflation:           {sym: "π_t", desc: "inflation annuelle", classe: S, valeur: 0.02, bornes: [0.0, 0.08], statut: indicatif}
+  croissance_pib:      {sym: "y_t", desc: "croissance du PIB", classe: S, valeur: 0.03, bornes: [-0.05, 0.06], statut: indicatif}
+  croissance_pib_ref:  {sym: "ȳ", desc: "croissance de référence", classe: S, valeur: 0.03, statut: indicatif}
+  cout_capital_groupe: {sym: "r^grp", desc: "coût du capital du groupe", classe: L, valeur: 0.09, bornes: [0.08, 0.10], statut: indicatif}
+  derive_ideaux_max:   {sym: "v_{s,k,t}", desc: "tendance maximale de dérive d'un idéal", classe: S, unite: "points 1–7 / an", valeur: 0.4, statut: fixe}
+  education_marche:    {sym: "υ", desc: "influence des acteurs sur les idéaux", classe: E, valeur: 0.03, bornes: [0.0, 0.05], statut: indicatif}
+  education_marche_max: {sym: "Ψ^max", desc: "plafond annuel de l'influence des acteurs", classe: E, unite: "points 1–7 / an", valeur: 0.1, bornes: [0.0, 0.15], statut: indicatif}
+  transmission_inflation: {sym: "ζ_π", desc: "transmission de l'inflation au prix de référence", classe: E, valeur: 0.8, bornes: [0.5, 1.0], statut: indicatif}
+  adaptation_prix_ref: {sym: "α_ref", desc: "adaptation du prix de référence aux prix payés", classe: L, valeur: 0.3, bornes: [0.1, 0.5], statut: indicatif, source: "Kalyanaram & Winer 1995 (forme)"}
+  variation_prix_ref_max: {desc: "variation annuelle maximale du prix de référence", classe: E, valeur: 0.15, statut: fixe}
+  pression_prix:       {sym: "d_s", desc: "pression de scénario sur les prix, par segment", classe: S, valeur: null, statut: a_calibrer}
+  baisse_calcul:       {sym: "g_c", desc: "baisse tendancielle annuelle du prix du calcul", classe: S, valeur: null, bornes: [0.05, 0.10], statut: a_calibrer}
+  saut_generation_gpu: {sym: "φ_gen", desc: "baisse du prix du calcul à une nouvelle génération", classe: S, valeur: null, bornes: [0.30, 0.40], statut: a_calibrer}
+  alternatives_gratuites: {sym: "Φ_t", desc: "trajectoire de qualité des alternatives gratuites", classe: S, valeur: null, statut: a_calibrer}
+  reglementation:
+    preavis_defaut:    {desc: "t_e − t_a par défaut", classe: S, unite: periodes, valeur: 2, statut: fixe}
+    preavis_min:       {classe: S, unite: periodes, valeur: 1, statut: fixe}
+    sanction_defaut:   {classe: S, valeur: exclusion, valeurs_possibles: [exclusion, amende], statut: fixe}
+    perimetre_defaut:  {classe: S, valeur: {dialoq: [pme, grands_comptes], codeq: [equipes_entreprise]}, statut: fixe}
+    taux_amende:       {desc: "amende en fraction du CA du périmètre (sanction b)", classe: S, valeur: null, bornes: [0.05, 0.3], statut: a_calibrer}
+  evenements:
+    incident_ideal_max:     {desc: "saut maximal d'idéal (EV-INCIDENT)", unite: "points 1–7", valeur: 0.3, statut: fixe}
+    incident_importance_max: {desc: "hausse maximale d'importance (EV-INCIDENT)", valeur: 0.10, statut: fixe}
+    cout_sans_preavis_max:   {desc: "hausse de coût autorisée sans préavis (EV-COST)", valeur: 0.05, statut: fixe}
+    evenements_aleatoires:   {desc: "chocs surprise", classe: C, valeur: false, statut: fixe, note: "mode V2"}
+
+# -----------------------------------------------------------------------------
+# M11 — Coach, rapports et décomposition causale
+# -----------------------------------------------------------------------------
+m11:
+  arrondi_part:        {desc: "arrondi de la décomposition, part de marché", classe: E, unite: points, valeur: 0.1, statut: indicatif}
+  arrondi_ventes:      {desc: "arrondi de la décomposition, en fraction des ventes de t−1", classe: E, valeur: 0.01, statut: indicatif}
+  detail_leviers:      {desc: "visibilité du détail par levier", classe: C, valeur: {pendant_partie: console, fin_de_partie: equipes, bachelor: equipes}, statut: fixe}
+  budget_temps_decomposition: {desc: "temps maximal du calcul contrefactuel par période", classe: T, unite: s, valeur: 60, statut: fixe}
+  coach_max_messages:  {classe: E, valeur: 5, bornes: [3, 8], statut: indicatif}
+  coach_seuils:        {classe: E, statut: indicatif, valeur: {rupture: 0.10, surcapacite: 0.30, budget_non_depense: 0.10, periodes_perte: 2, periodes_sans_etude: 2, erreur_prevision: 0.30, tour_alerte_codeq: 3}}
+  coach_activation:    {classe: C, valeur: {bachelor: actif, master: actif, mba: "masqué à partir du tour 3", emba: masque}, statut: fixe, source: "03 §5"}
+  alpha_intervalle:    {sym: "α", desc: "niveau de l'intervalle de prévision du journal (80 %)", classe: S, valeur: 0.2, statut: fixe, source: "Gneiting & Raftery 2007 (score d'intervalle)"}
+
+# -----------------------------------------------------------------------------
+# M12 — Bots concurrents
+# -----------------------------------------------------------------------------
+m12:
+  niveaux:
+    facile:  {lissage_croyances: 0.4, inertie_decision: 0.4, variabilite: 0.10, anticipation_derive: 0, depassement_budget: true}
+    normal:  {lissage_croyances: 0.6, inertie_decision: 0.7, variabilite: 0.05, anticipation_derive: 1, depassement_budget: false}
+    expert:  {lissage_croyances: 0.7, inertie_decision: 0.9, variabilite: 0.02, anticipation_derive: 1, depassement_budget: false}
+  niveaux_meta:        {classe: E, statut: indicatif, note: "le Prospecteur anticipe la dérive de 2 périodes"}
+  archetypes:
+    defenseur:   {prix_relatif: [0.95, 1.05], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.5, entree_codeq: {part_valeur_min: 0.20, tour_max: 5}}
+    prospecteur: {prix_relatif: [1.10, 1.20], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_lancement_vise: [2, 3]}}
+    suiveur:     {prix_relatif: [0.90, 1.00], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {taille_min: null, concurrent_rentable: true}, note: "prix ≈ marque imitée −5 %"}
+    volume:      {prix_relatif: [0.80, 0.90], part_budget_marketing: 0.7, marge_capacite: 0.15, part_charge_base_parc: 0.7}
+    specialiste: {prix_relatif: [1.15, 1.30], part_budget_marketing: 0.6, marge_capacite: 0.05, part_charge_base_parc: 0.3}
+    reactif:     {niveaux_autorises: [facile]}
+  archetypes_meta:     {classe: E, statut: indicatif}
+  seuil_menace_prix:   {desc: "baisse de prix concurrente qui déclenche une menace", classe: E, valeur: 0.10, statut: indicatif}
+  alignement_defenseur: {desc: "fraction d'une baisse concurrente suivie par le Défenseur", classe: E, valeur: 0.5, statut: indicatif}
+  variation_etp_max:   {desc: "variation maximale des effectifs par période", classe: E, valeur: 0.20, statut: indicatif}
+  seuil_achat_parc:    {desc: "utilisation projetée du parc déclenchant un achat (2 périodes)", classe: E, valeur: 0.90, statut: indicatif}
+  pas_prix_facile:     {desc: "variation maximale de prix du bot Facile", classe: E, valeur: 0.10, statut: indicatif}
+  grille_prix_expert:  {desc: "points de la grille de meilleure réponse", classe: T, valeur: 13, statut: indicatif}
+  seuil_ecart_rd:      {sym: "δ_RD", desc: "écart de position déclenchant un projet R&D", classe: E, valeur: null, statut: a_calibrer}
+  identite_revelee:    {desc: "les équipes savent quelles entreprises sont des bots", classe: C, valeur: false, statut: fixe, note: "le nombre de bots est toujours public"}
+  temps_decision_max:  {classe: T, unite: s, valeur: {facile: 0.05, normal: 0.05, expert: 2.0}, statut: fixe}
+  cibles:
+    hierarchie_niveaux: {desc: "victoire du niveau supérieur à archétype égal", plage: [0.6, 0.8]}
+    conformite_a_temps: {desc: "bots Normal et Expert conformes à la date d'effet", frequence_min: 0.9}
+    coherence_archetype: {frequence_min: 0.9}
+
+# -----------------------------------------------------------------------------
+# Profils de niveau (03-objectifs-pedagogiques.md §5)
+# -----------------------------------------------------------------------------
+profils:
+  bachelor:      {marches: [dialoq], codeq: "optionnel, tardif", parc_gpu: false, etudes: "sous-ensemble guidé", evenements: [0, 1], tours: [5, 6], journal: guide}
+  master:        {marches: [dialoq, codeq], parc_gpu: optionnel, etudes: toutes, evenements: [1, 2], tours: [6, 8], journal: previsions}
+  mba:           {marches: [dialoq, codeq], parc_gpu: true, etudes: toutes, evenements: "annoncés + console", tours: [8, 8], journal: previsions_intervalles}
+  executive_mba: {marches: [dialoq, codeq], parc_gpu: true, etudes: "toutes, plus de bruit", evenements: "annoncés + console, plus denses", tours: [6, 8], journal: "prévisions, intervalles et revue écrite"}
+
+# -----------------------------------------------------------------------------
+# Collisions de symboles entre fiches (toujours utiliser la clé du registre)
+# -----------------------------------------------------------------------------
+collisions_de_symboles:
+  "ρ":    ["m03.initiatives.reussite_client (multiplicateur d'inertie, M01/M03)", "m03.rho_sensibilite (ρ_s, sensibilité à la publicité)"]
+  "λ":    ["m01.lambda_* (asymétrie au-dessus de l'idéal)", "m03.medias.*.adstock (λ_c)"]
+  "χ":    ["m02.chi_familiarite", "m07.transfert_experience (χ^tr)"]
+  "κ":    ["m05.kappa_gratuit (κ_s)", "m06.pression_cout_kappa (κ_c)", "décision M03 κ_{b,c} (répartition média)", "m12 inertie_decision (κ_L)"]
+  "η":    ["m06.pression_cout_eta", "m03.eta_congestion (η_d)", "m12 lissage_croyances (η_L)"]
+  "r_50": ["m02.r50_qualite_message", "m03.r50_efficacite"]
+  "ε":    ["m06.experience_rd", "m05.elasticite_conjoncture (ε_s)", "M03 ε^R (efficacité, variable calculée)", "M12 ε (variabilité)"]
+  "σ":    ["m01.sigma_*", "m02.sigma_deux_dimensions", "m09.sigma_*", "m12 variabilite (σ_L)"]
+  "θ":    ["m01.theta_commonality (θ_s)", "m01.theta_deception (ϑ)", "m07.plafond_invest_ratio (θ_K)", "M10 θ (seuil réglementaire, donnée d'événement)"]
+  "w":    ["m06.fenetre_incertitude", "m08.indice.poids (w_c)", "M10 w_{b,s} (poids calculés)"]
