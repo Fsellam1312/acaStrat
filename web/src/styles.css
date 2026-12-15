@@ -233,4 +233,10 @@ input[type="radio"] {
     box-shadow: none;
     backdrop-filter: none;
   }
+  .logo {
+    color: #1e1b4b;
+    background: none;
+    border: 1px solid #1e1b4b;
+    box-shadow: none;
+  }
 }

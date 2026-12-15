@@ -1,9 +1,9 @@
 // Guide de l'équipe : règles et mode d'emploi en une page, consultable sans connexion (/guide) et imprimable.
 import type { ReactNode } from "react";
 
-function Partie({ titre, children }: { titre: string; children: ReactNode }) {
+export function Partie({ titre, children, coupable = false }: { titre: string; children: ReactNode; coupable?: boolean }) {
   return (
-    <section className="break-inside-avoid space-y-2">
+    <section className={`${coupable ? "" : "break-inside-avoid"} space-y-2`}>
       <h2 className="text-base font-semibold degrade w-fit">{titre}</h2>
       <div className="space-y-2 text-sm leading-relaxed text-slate-700">{children}</div>
     </section>
@@ -51,14 +51,14 @@ export function Guide() {
 
         <Partie titre="Une période, pas à pas">
           <ol className="list-decimal space-y-1 pl-5">
-            <li><strong>Lisez vos résultats</strong> (bouton « Résultats ») : synthèse, marchés, études commandées, analyse.</li>
+            <li><strong>Lisez vos résultats</strong> (bouton « Résultats ») : synthèse, marchés, études commandées, analyse.</li>
             <li>
-              <strong>Décidez</strong> dans les huit onglets de « Décisions ». Tout est <strong>enregistré automatiquement</strong> et partagé avec vos
+              <strong>Décidez</strong> dans les huit onglets de « Décisions ». Tout est <strong>enregistré automatiquement</strong> et partagé avec vos
               coéquipiers connectés avec le même code. Le serveur contrôle chaque saisie : une erreur s'affiche sous le champ et un point rouge
               marque l'onglet. Répartissez-vous les onglets : si deux personnes modifient en même temps, la seconde doit recharger.
             </li>
             <li>
-              <strong>Remettez</strong> vos décisions (bouton « Remettre les décisions ») pour signaler à l'enseignant que vous avez terminé. À la clôture, le dernier état valide
+              <strong>Remettez</strong> vos décisions (bouton « Remettre les décisions ») pour signaler à l'enseignant que vous avez terminé. À la clôture, le dernier état valide
               enregistré est joué, même s'il n'a pas été remis ; sans aucune saisie, les décisions de la période précédente sont reconduites.
             </li>
             <li>L'enseignant clôture la période, la simulation tourne, puis vos résultats apparaissent.</li>
@@ -71,7 +71,7 @@ export function Guide() {
               Votre budget d'une période vaut <strong>20 % de votre contribution nette</strong> de la période précédente (avec un plancher et un
               plafond). Être rentable aujourd'hui, c'est avoir des moyens demain.
             </li>
-            <li>Le panneau « Budget » montre en direct ce qui reste. <strong>Un budget non dépensé est perdu</strong> : il n'y a pas d'épargne.</li>
+            <li>Le panneau « Budget » montre en direct ce qui reste. <strong>Un budget non dépensé est perdu</strong> : il n'y a pas d'épargne.</li>
             <li>
               Si vous dépassez, les dépenses sont <strong>réduites automatiquement</strong>, en commençant par la publicité. La force commerciale n'est
               jamais coupée. L'achat d'un parc GPU est financé à part, dans la limite d'un plafond d'investissement.
@@ -118,9 +118,9 @@ export function Guide() {
         <Partie titre="Pour bien commencer">
           <ul className="list-disc space-y-1 pl-5">
             <li>Si la partie commence par une période d'entraînement (bandeau orange), essayez tout sans crainte : elle ne compte pas, puis tout repart de zéro avec le même code.</li>
-            <li>Lisez l'onglet « Marchés » des résultats de la période 0 : qui vend quoi, à quel prix.</li>
+            <li>Lisez l'onglet « Marchés » des résultats de la période 0 : qui vend quoi, à quel prix.</li>
             <li>Commandez deux ou trois études sur Dialoq dès la période 1, par exemple l'enquête consommateurs (E1) et les échelles sémantiques (E5) ou la carte perceptuelle (E6).</li>
-            <li>Ne changez pas tout à la fois : vous ne saurez plus ce qui a marché. L'onglet « Analyse » vous aidera.</li>
+            <li>Ne changez pas tout à la fois : vous ne saurez plus ce qui a marché. L'onglet « Analyse » vous aidera.</li>
             <li>Pensez au coup d'après : la R&D et le repositionnement prennent plusieurs périodes.</li>
           </ul>
         </Partie>

@@ -80,11 +80,12 @@ function Tableau() {
       <Entete
         titre="Console de l'enseignant"
         sousTitre={s ? `${s.nom} · graine ${s.graine}` : "Aucune session"}
-        droite={s && (
+        droite={(
           <>
-            {s.entrainement && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-800">Entraînement</span>}
-            <span className="text-sm text-slate-600">Période {s.periode} / {s.nb_periodes}</span>
-            <Statut statut={s.statut} />
+            <a className="lien text-sm" href="/animation" target="_blank" rel="noopener">Fiche d'animation</a>
+            {s?.entrainement && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-800">Entraînement</span>}
+            {s && <span className="text-sm text-slate-600">Période {s.periode} / {s.nb_periodes}</span>}
+            {s && <Statut statut={s.statut} />}
           </>
         )}
       />
