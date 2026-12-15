@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Message, Statut } from "../commun";
@@ -16,6 +16,8 @@ type EtatEquipe = {
   publiee: number;
   soumis: boolean;
   pseudo: string;
+  entrainement: boolean;
+  generation: number;
 };
 
 export function Equipe() {
@@ -92,6 +94,15 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
     mutationFn: () => api.envoyer("/api/v1/equipe/deconnexion"),
     onSuccess: () => client.invalidateQueries({ queryKey: ["equipe"] }),
   });
+  // « Lancer la vraie partie » (fin de l'entraînement) : les rapports gardés en mémoire sont ceux de l'entraînement.
+  const generation = useRef(etat.generation);
+  useEffect(() => {
+    if (generation.current === etat.generation) return;
+    generation.current = etat.generation;
+    client.removeQueries({ queryKey: ["equipe", "rapport"] });
+    client.invalidateQueries({ queryKey: ["equipe"] });
+    setVue(null);
+  }, [etat.generation, client]);
 
   return (
     <div className="min-h-screen">
@@ -101,6 +112,7 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
         sousTitre={`${etat.session}${etat.pseudo ? ` · ${etat.pseudo}` : ""}`}
         droite={
           <>
+            {etat.entrainement && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-800">Entraînement</span>}
             <span className="text-sm text-slate-600">Période {etat.periode} / {etat.nb_periodes}</span>
             <Statut statut={etat.statut} />
             <a className="lien text-sm" href="/guide" target="_blank" rel="noopener">Guide</a>
@@ -108,7 +120,16 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
           </>
         }
       />
-      <main className="mx-auto max-w-7xl space-y-6 p-3 sm:p-6">
+      <main key={etat.generation} className="mx-auto max-w-7xl space-y-6 p-3 sm:p-6">
+        {etat.entrainement && (
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-900">
+            <strong>Période d'entraînement.</strong> Explorez les onglets, essayez des décisions : ces résultats ne comptent pas.
+            Ensuite, la partie recommencera à zéro avec le même code d'équipe.
+          </div>
+        )}
+        {!etat.entrainement && etat.generation > 0 && etat.periode === 1 && etat.publiee === 0 && (
+          <Message type="succes">C'est parti : la vraie partie commence. Tout est revenu au point de départ ; vos décisions comptent désormais.</Message>
+        )}
         <div className="flex gap-2">
           {([["decisions", `Décisions de la période ${etat.periode}`], ["resultats", "Résultats"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setVue(k)}

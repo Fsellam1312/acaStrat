@@ -117,6 +117,7 @@ export function Guide() {
 
         <Partie titre="Pour bien commencer">
           <ul className="list-disc space-y-1 pl-5">
+            <li>Si la partie commence par une période d'entraînement (bandeau orange), essayez tout sans crainte : elle ne compte pas, puis tout repart de zéro avec le même code.</li>
             <li>Lisez l'onglet « Marchés » des résultats de la période 0 : qui vend quoi, à quel prix.</li>
             <li>Commandez deux ou trois études sur Dialoq dès la période 1, par exemple l'enquête consommateurs (E1) et les échelles sémantiques (E5) ou la carte perceptuelle (E6).</li>
             <li>Ne changez pas tout à la fois : vous ne saurez plus ce qui a marché. L'onglet « Analyse » vous aidera.</li>

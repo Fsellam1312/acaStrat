@@ -4,6 +4,7 @@ import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Message, Statut } from "../commun";
 import { useFlux } from "../flux";
 import { Actions } from "./Actions";
+import { ProjectionClassement } from "./Classement";
 import { Exports, Sauvegardes } from "./Exports";
 import { Interne } from "./Interne";
 import { Salle } from "./Salle";
@@ -11,7 +12,7 @@ import { Salle } from "./Salle";
 type Acces = { mot_de_passe_defini: boolean; connecte: boolean };
 type EtatConsole = {
   session: null | { id: number; nom: string; graine: number; nb_periodes: number; periode: number; publiee: number; statut: string;
-    places: Record<string, string> };
+    places: Record<string, string>; entrainement: boolean; generation: number };
   equipes?: { entreprise: string; nom: string; code: string; soumis: boolean; version: number; modifie_le: string | null }[];
   console?: unknown[];
   scenarios: string[];
@@ -81,6 +82,7 @@ function Tableau() {
         sousTitre={s ? `${s.nom} · graine ${s.graine}` : "Aucune session"}
         droite={s && (
           <>
+            {s.entrainement && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-800">Entraînement</span>}
             <span className="text-sm text-slate-600">Période {s.periode} / {s.nb_periodes}</span>
             <Statut statut={s.statut} />
           </>
@@ -142,6 +144,7 @@ function NouvelleSession({ scenarios, annuler, fin }: { scenarios: string[]; ann
   const [periodes, setPeriodes] = useState(8);
   const [places, setPlaces] = useState<Record<string, string>>({});
   const [niveau, setNiveau] = useState("normal");
+  const [entrainement, setEntrainement] = useState(true);
   const details = useQuery({
     queryKey: ["console", "scenario", scenario],
     queryFn: () => api.lire<{ entreprises: { id: string; nom: string }[]; description: string }>(`/api/v1/console/scenarios/${encodeURIComponent(scenario)}`),
@@ -152,7 +155,7 @@ function NouvelleSession({ scenarios, annuler, fin }: { scenarios: string[]; ann
   }, [details.data]);
   const creer = useMutation({
     mutationFn: () => api.envoyer("/api/v1/console/sessions", {
-      nom, scenario, periodes,
+      nom, scenario, periodes, entrainement,
       places: Object.fromEntries(Object.entries(places).map(([f, p]) => [f, p === "humain" ? p : p.replace(":normal", `:${niveau}`)])),
     }),
     onSuccess: () => { client.invalidateQueries({ queryKey: ["console"] }); fin(); },
@@ -198,6 +201,16 @@ function NouvelleSession({ scenarios, annuler, fin }: { scenarios: string[]; ann
           ))}
         </div>
       </div>
+      <label className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={entrainement} onChange={(e) => setEntrainement(e.target.checked)} />
+        <span>
+          <span className="font-medium text-slate-900">Commencer par une période d'entraînement</span>
+          <span className="block text-slate-500">
+            La période 1 sert à découvrir les écrans. Après sa publication, « Lancer la vraie partie » remet tout à zéro :
+            mêmes équipes, mêmes codes, et la partie compte à partir de là.
+          </span>
+        </span>
+      </label>
       {creer.error && <Message type="erreur">{creer.error.message}</Message>}
       <div className="flex gap-3">
         <button className="bouton" disabled={creer.isPending || !scenario} onClick={() => creer.mutate()}>
@@ -220,9 +233,33 @@ function Pilotage({ etat }: { etat: EtatConsole }) {
     mutationFn: (f: string) => api.envoyer(`/api/v1/console/equipes/${f}/code`),
     onSuccess: () => client.invalidateQueries({ queryKey: ["console"] }),
   });
+  const recommencer = useMutation({
+    mutationFn: () => api.envoyer("/api/v1/console/recommencer"),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["console"] }),
+  });
+  const [projection, setProjection] = useState(false);
   const remises = etat.equipes?.filter((e) => e.soumis).length ?? 0;
+  const commencee = s.publiee > 0 || s.statut !== "ouverte" || s.periode > 1;
   return (
     <>
+      {projection && <ProjectionClassement fermer={() => setProjection(false)} />}
+      {s.entrainement && (
+        <section className="carte border-amber-400/25">
+          <h2 className="titre-carte">Période d'entraînement</h2>
+          {s.publiee === 0 ? (
+            <p className="text-sm text-slate-600">
+              Les équipes découvrent les écrans : elles saisissent, vous clôturez et publiez comme d'habitude. Ces résultats ne comptent pas.
+              Une fois l'entraînement publié et commenté, lancez la vraie partie (même équipes, mêmes codes).
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600">L'entraînement est publié. Commentez les résultats, puis lancez la vraie partie : tout repart de la période 1, avec les mêmes codes d'équipe.</p>
+          )}
+          <button className={`mt-3 ${s.publiee > 0 ? "bouton" : "bouton-secondaire"}`} disabled={recommencer.isPending || !commencee} onClick={() => {
+            if (confirm("Lancer la vraie partie ? Tout ce qui a été joué pendant l'entraînement est effacé (une sauvegarde est faite). Les codes d'équipe ne changent pas.")) recommencer.mutate();
+          }}>{recommencer.isPending ? "Remise à zéro…" : "Terminer l'entraînement et lancer la vraie partie"}</button>
+          {recommencer.error && <div className="mt-3"><Message type="erreur">{recommencer.error.message}</Message></div>}
+        </section>
+      )}
       <section className="carte">
         <h2 className="titre-carte">Période {s.periode}</h2>
         <div className="flex flex-wrap items-center gap-3">
@@ -242,6 +279,9 @@ function Pilotage({ etat }: { etat: EtatConsole }) {
           )}
           {s.statut === "terminee" && <Message type="succes">Partie terminée : les résultats de la dernière période sont publiés.</Message>}
           <span className="text-sm text-slate-600">Décisions remises : {remises} / {etat.equipes?.length ?? 0}</span>
+          <button className="bouton-secondaire sm:ml-auto" onClick={() => setProjection(true)}>
+            Projeter le classement
+          </button>
         </div>
         {action.error && <div className="mt-3"><Message type="erreur">{action.error.message}</Message></div>}
       </section>
@@ -270,6 +310,11 @@ function Pilotage({ etat }: { etat: EtatConsole }) {
             ))}
           </tbody>
         </table>
+        {!s.entrainement && commencee && (
+          <button className="float-right mt-2 text-xs text-slate-500 hover:text-red-700" disabled={recommencer.isPending} onClick={() => {
+            if (confirm("Recommencer la partie depuis la période 1 ? Toutes les décisions et tous les résultats sont effacés (une sauvegarde est faite). Les codes d'équipe ne changent pas.")) recommencer.mutate();
+          }}>Recommencer la partie…</button>
+        )}
         <p className="mt-3 text-xs text-slate-500">
           Bots : {Object.entries(s.places).filter(([, p]) => p !== "humain").map(([f, p]) => `${f} ${p}`).join(", ") || "aucun"}.
         </p>

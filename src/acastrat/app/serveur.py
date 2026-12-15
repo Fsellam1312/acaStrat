@@ -98,6 +98,7 @@ class NouvelleSession(BaseModel):
     periodes: int = Field(ge=1, le=20)
     graine: int | None = None
     places: dict[str, str]  # entreprise -> "humain" | "volume:normal" | "reconduction" …
+    entrainement: bool = False  # la période 1 sert d'entraînement ; la partie recommence ensuite avec les mêmes codes
 
 
 class Action(BaseModel):
@@ -313,7 +314,15 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
 
     @app.post("/api/v1/console/sessions", dependencies=console_ecriture)
     async def creer_session(corps: NouvelleSession, request: Request) -> dict[str, Any]:
-        return await service(request).creer_session(corps.nom, corps.scenario, corps.periodes, corps.places, corps.graine)
+        return await service(request).creer_session(corps.nom, corps.scenario, corps.periodes, corps.places, corps.graine, corps.entrainement)
+
+    @app.post("/api/v1/console/recommencer", dependencies=console_ecriture)
+    async def recommencer(request: Request) -> dict[str, Any]:
+        return await service(request).recommencer()
+
+    @app.get("/api/v1/console/classement", dependencies=console)
+    async def classement(request: Request) -> dict[str, Any]:
+        return service(request).classement()
 
     @app.post("/api/v1/console/periode/cloturer", dependencies=console_ecriture)
     async def cloturer(request: Request) -> dict[str, Any]:

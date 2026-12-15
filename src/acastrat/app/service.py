@@ -133,7 +133,8 @@ class Service:
                 "entreprises": [{"id": e.id, "nom": getattr(e, "nom", e.id)} for e in sc.entreprises]}
 
     # -- création ---------------------------------------------------------------------------------
-    async def creer_session(self, nom: str, scenario: str, nb_periodes: int, places: Mapping[str, str], graine: int | None) -> dict[str, Any]:
+    async def creer_session(self, nom: str, scenario: str, nb_periodes: int, places: Mapping[str, str], graine: int | None,
+                            entrainement: bool = False) -> dict[str, Any]:
         chemin = self.dossier_scenarios / scenario
         if scenario not in self.scenarios():
             raise ErreurService(400, f"scénario inconnu : {scenario}")
@@ -169,6 +170,8 @@ class Service:
                 self._ouvrir(cx, sid, 1, r["formulaires"])
                 cx.execute("UPDATE sessions SET active=0")
                 cx.execute("UPDATE sessions SET statut=?, active=1 WHERE id=?", (OUVERTE, sid))
+                if entrainement:
+                    self.base.definir_parametre(f"entrainement:{sid}", "1")
         self.notifier("etat")
         return self.etat_console()
 
@@ -182,13 +185,70 @@ class Service:
         for f, form in formulaires.items():
             self.base.ecrire_brouillon(sid, f, periode, form["defaut"], None, 0, False, None)
 
+    # -- période d'entraînement -----------------------------------------------------------------------
+    def entrainement(self, sid: int) -> bool:
+        """Vrai tant que la session joue sa période d'entraînement (avant « Recommencer la partie »)."""
+        return self.base.parametre(f"entrainement:{sid}") == "1"
+
+    def generation(self, sid: int) -> int:
+        """Numéro de la manche : augmente à chaque « Recommencer la partie » (les interfaces oublient alors leurs rapports)."""
+        return int(self.base.parametre(f"generation:{sid}") or 0)
+
+    async def recommencer(self) -> dict[str, Any]:
+        """Remet la partie au début de la période 1, mêmes équipes et mêmes codes : tout ce qui a été joué (décisions,
+        actions de console, résultats, brouillons) est effacé, l'état initial (période 0) est gardé. Sert après la période
+        d'entraînement. La partie effacée reste dans une sauvegarde automatique."""
+        async with self.verrou_calcul:
+            s = self.session()
+            sid = s["id"]
+            if s["periode"] == 1 and s["publiee"] == 0 and s["statut"] == OUVERTE and not self.entrainement(sid):
+                raise ErreurService(409, "la partie n'a pas encore commencé : rien à recommencer")
+            self.sauvegarde_auto(f"session-{sid}-avant-recommencer")
+            with self.base.transaction() as cx:
+                for table in ("soumises", "journaux", "console", "empreintes", "sorties", "console_sorties", "brouillons"):
+                    cx.execute(f"DELETE FROM {table} WHERE session_id=? AND periode>=1", (sid,))
+                cx.execute("DELETE FROM formulaires WHERE session_id=? AND periode>=2", (sid,))
+                formulaires = {r["entreprise"]: json.loads(r["contenu"]) for r in cx.execute(
+                    "SELECT entreprise, contenu FROM formulaires WHERE session_id=? AND periode=1", (sid,))}
+                self._ouvrir(cx, sid, 1, formulaires)
+                cx.execute("UPDATE sessions SET periode=1, publiee=0, statut=? WHERE id=?", (OUVERTE, sid))
+                self.base.definir_parametre(f"entrainement:{sid}", "0")
+                self.base.definir_parametre(f"generation:{sid}", str(self.generation(sid) + 1))
+            await self._calculer(moteur.w_oublier, sid)
+        self.notifier("etat")
+        return self.etat_console()
+
+    def classement(self) -> dict[str, Any]:
+        """Classement public de chaque période publiée (pour la projection en classe) : indice, chiffre d'affaires,
+        contribution nette et lancements. Ce sont les actualités que reçoivent toutes les équipes."""
+        s = self.session()
+        sid = s["id"]
+        places = json.loads(s["places"])
+        humaine = next((e["entreprise"] for e in self.base.equipes(sid)), None)
+        noms = {str(e["id"]): str(e.get("nom", e["id"])) for e in yaml.safe_load(s["scenario"]).get("entreprises", [])}
+        noms.update({e["entreprise"]: e["nom"] for e in self.base.equipes(sid)})
+        periodes = []
+        for t in range(s["publiee"] + 1):
+            sortie = self.base.sortie(sid, t, humaine) if humaine else None
+            if sortie is None:
+                continue
+            a = sortie["actualites"]
+            marques = {b["marque"]: b for m in a.get("marches", {}).values() for b in m.get("marques", [])}
+            lancements = [{"entreprise": b["entreprise"], "nom": b["nom"]} for b in marques.values() if b.get("nouvelle")]
+            periodes.append({"periode": t, "lancements": lancements, "entreprises": [
+                {k: e[k] for k in ("entreprise", "indice", "chiffre_affaires", "contribution_nette")} for e in a["entreprises"]]})
+        return {"session": s["nom"], "publiee": s["publiee"], "nb_periodes": s["nb_periodes"], "statut": s["statut"],
+                "entrainement": self.entrainement(sid), "noms": noms,
+                "humains": sorted(f for f, v in places.items() if v == "humain"), "periodes": periodes}
+
     # -- équipe ------------------------------------------------------------------------------------
     def etat_equipe(self, s: Any, entreprise: str) -> dict[str, Any]:
         e = self.base.equipe(s["id"], entreprise)
         b = self.base.brouillon(s["id"], entreprise, s["periode"])
         return {"session": s["nom"], "entreprise": entreprise, "nom_entreprise": e["nom"], "periode": s["periode"],
                 "statut": s["statut"], "nb_periodes": s["nb_periodes"], "publiee": s["publiee"],
-                "soumis": bool(b and b["soumis"])}
+                "soumis": bool(b and b["soumis"]), "entrainement": self.entrainement(s["id"]),
+                "generation": self.generation(s["id"])}
 
     def formulaire(self, s: Any, entreprise: str) -> dict[str, Any]:
         t = s["periode"]
@@ -269,7 +329,8 @@ class Service:
                     "version": brouillons.get(e["entreprise"], {}).get("version", 0),
                     "modifie_le": brouillons.get(e["entreprise"], {}).get("modifie_le")} for e in self.base.equipes(s["id"])]
         return {"session": {"id": s["id"], "nom": s["nom"], "graine": s["graine"], "nb_periodes": s["nb_periodes"], "periode": t,
-                            "publiee": s["publiee"], "statut": s["statut"], "places": json.loads(s["places"])},
+                            "publiee": s["publiee"], "statut": s["statut"], "places": json.loads(s["places"]),
+                            "entrainement": self.entrainement(s["id"]), "generation": self.generation(s["id"])},
                 "equipes": equipes, "console": self.base.console(s["id"], t), "scenarios": self.scenarios()}
 
     async def cloturer(self) -> dict[str, Any]:

@@ -18,12 +18,13 @@ l'objet de cette liste, à dérouler une fois, idéalement une semaine avant la 
 | 2 | Choisir le mot de passe de la console, ouvrir l'onglet « Salle et réseau » | Une adresse en 192.168.…, 10.… ou 172.… ; pas de 169.254 | 169.254 : le PC n'a pas obtenu d'adresse ; reconnecter le Wi-Fi |
 | 3 | Pare-feu : « Autoriser acaStrat dans le pare-feu » | Invite d'administrateur, puis « règle en place » | Sans droits d'administrateur : demander au service informatique, ou plan B |
 | 4 | Sur un téléphone en Wi-Fi (pas en 4G), scanner le QR code de l'adresse de test | Page verte « Cet appareil atteint le serveur » ; la console l'affiche | Isolation des appareils probable : passer au plan A ou B, puis recommencer à l'étape 2 |
-| 5 | Créer une session `classe-depart-identique`, 2 périodes ; donner un code à chaque appareil | Chaque appareil se connecte ; « Appareils connectés » augmente | Vérifier l'adresse saisie (http, pas https ; le port) |
+| 5 | Créer une session `classe-depart-identique`, 2 périodes, avec la période d'entraînement ; donner un code à chaque appareil | Chaque appareil se connecte ; « Appareils connectés » augmente | Vérifier l'adresse saisie (http, pas https ; le port) |
 | 5 bis | Sur un Mac (Safari) et un iPhone, ouvrir chaque onglet de décision et de résultats, puis la page `/guide` | Tout s'affiche ; les tableaux défilent dans leur cadre sur le téléphone | Noter l'écran et le navigateur ; essayer Chrome ou Firefox en attendant |
 | 6 | Sur deux appareils de la même équipe, modifier un prix | L'autre appareil se met à jour en quelques secondes | — |
 | 7 | Accorder un prêt à une équipe (onglet « Événements et prêts ») | Le budget de l'équipe augmente aussitôt sur son écran | — |
 | 8 | Couper le Wi-Fi d'un appareil 30 s, le rétablir | L'appareil retrouve son formulaire sans rien perdre | Recharger la page |
 | 9 | Clôturer la période, puis publier | Calcul en quelques secondes ; les équipes voient leurs résultats | — |
+| 9 bis | « Projeter le classement » sur le vidéoprojecteur, puis « Terminer l'entraînement et lancer la vraie partie » | Classement lisible du fond de la salle ; les appareils restent connectés et repartent en période 1 | — |
 | 10 | Pendant une saisie, fermer brutalement la fenêtre de texte, puis relancer `acaStrat.exe` | La partie reprend où elle en était ; aucun brouillon perdu | — |
 | 11 | Onglet « Exports et sauvegardes » : télécharger une sauvegarde, ouvrir le classeur Excel de la partie | Fichiers lisibles | — |
 | 12 | Mettre le PC en veille 2 minutes, le réveiller | Les appareils retrouvent la partie | Désactiver la mise en veille pendant le cours (Paramètres, Alimentation) |
