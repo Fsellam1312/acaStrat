@@ -1,4 +1,4 @@
-// Préparation de la salle : adresse et QR code à projeter, test du réseau depuis un téléphone, pare-feu de Windows,
+// Préparation de la salle : adresse et QR code à projeter, test du réseau depuis un autre appareil, pare-feu de Windows,
 // appareils connectés. Le QR code est un SVG produit par le serveur à partir de l'adresse du poste.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,11 +47,14 @@ export function Salle({ equipes }: { equipes?: { entreprise: string; nom: string
             Ce poste n'a pas d'adresse sur un réseau local : connectez-le au Wi-Fi de la salle (ou activez le point d'accès mobile de Windows), puis rechargez la page.
           </Message>
         ) : (
-          <div className="flex flex-wrap items-center gap-8">
+          <div className="flex flex-col items-center gap-8 sm:flex-row">
             <Qr svg={a.qr} taille="h-48 w-48" />
-            <div className="space-y-3">
-              <p className="font-mono text-3xl font-semibold text-slate-900">{a.url}</p>
-              <p className="text-sm text-slate-600">Les étudiants tapent cette adresse dans leur navigateur, ou scannent le QR code, puis saisissent le code de leur équipe.</p>
+            <div className="min-w-0 flex-1 space-y-3">
+              <AdresseTapee url={a.url} className="text-3xl font-semibold" />
+              <p className="text-sm text-slate-600">
+                <strong className="text-slate-800">Sur ordinateur</strong>, les étudiants tapent cette adresse dans la <strong className="text-slate-800">barre d'adresse</strong> du navigateur (pas dans un moteur de recherche), avec le <span className="font-mono">:{d.port}</span>.{" "}
+                <strong className="text-slate-800">Sur téléphone</strong>, ils peuvent aussi scanner le QR code. Puis ils saisissent le code de leur équipe.
+              </p>
               {a.nature === "auto" && (
                 <Message type="erreur">Adresse automatique (169.254…) : le poste n'a pas obtenu d'adresse du réseau. Les équipes ne pourront probablement pas se connecter.</Message>
               )}
@@ -104,10 +107,10 @@ function TestReseau({ d, a }: { d: EtatSalle; a?: Adresse }) {
   const reussi = d.presence.pings.length > 0;
   return (
     <section className="carte space-y-4">
-      <h2 className="titre-carte">Test du réseau, depuis un téléphone</h2>
+      <h2 className="titre-carte">Test du réseau, depuis un autre appareil</h2>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
-        <li>Connectez un téléphone au <strong>même Wi-Fi</strong> que les étudiants (pas en 4G ou 5G).</li>
-        <li>Ouvrez l'adresse de test : <span className="font-mono font-semibold">{test ?? "—"}</span></li>
+        <li>Prenez un <strong>autre appareil que ce poste</strong> (ordinateur ou téléphone) et connectez-le au <strong>même Wi-Fi</strong> que les étudiants (pour un téléphone, pas en 4G ou 5G). Depuis ce poste, le test réussirait toujours : il ne passerait ni par le Wi-Fi ni par le pare-feu.</li>
+        <li>Ouvrez l'adresse de test dans son navigateur : <span className="font-mono font-semibold">{test ?? "—"}</span></li>
         <li>Si la page affiche ✓, le réseau laisse passer les équipes : le test apparaît ici.</li>
       </ol>
       {reussi ? (
@@ -118,7 +121,7 @@ function TestReseau({ d, a }: { d: EtatSalle; a?: Adresse }) {
         <p className="text-sm text-slate-500">En attente d'un test…</p>
       )}
       <details className="text-sm text-slate-700" open={!reussi}>
-        <summary className="cursor-pointer font-medium text-slate-900">Le téléphone n'affiche rien ?</summary>
+        <summary className="cursor-pointer font-medium text-slate-900">L'appareil n'affiche rien ?</summary>
         <div className="mt-2 space-y-2">
           <p><strong>1. Pare-feu.</strong> Sous Windows, autorisez acaStrat (carte « Pare-feu de Windows »), puis réessayez.</p>
           <p><strong>2. Isolation des appareils.</strong> Beaucoup de Wi-Fi d'établissement ou « invités » empêchent les appareils de se voir entre eux, même connectés au même réseau. Le test échoue alors toujours. Solutions :</p>
@@ -165,6 +168,18 @@ function PareFeuCarte({ p, port }: { p: PareFeu; port: number }) {
   );
 }
 
+// L'adresse telle qu'on la tape : sans la barre finale, le « http:// » estompé (les navigateurs l'ajoutent seuls),
+// l'adresse et le port bien lisibles.
+function AdresseTapee({ url, className = "" }: { url: string; className?: string }) {
+  const sans = url.replace(/\/$/, "");
+  const coupe = sans.indexOf("://") + 3;
+  return (
+    <p className={`font-mono text-slate-900 ${className}`}>
+      <span className="text-slate-400">{sans.slice(0, coupe)}</span>{sans.slice(coupe)}
+    </p>
+  );
+}
+
 function Projection({ a, appareils, fermer }: { a: Adresse; appareils: number; fermer: () => void }) {
   useEffect(() => {
     const touche = (e: KeyboardEvent) => { if (e.key === "Escape") fermer(); };
@@ -174,8 +189,16 @@ function Projection({ a, appareils, fermer }: { a: Adresse; appareils: number; f
   return (
     <div className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-8 bg-fond p-8" onClick={fermer}>
       <p className="text-4xl font-semibold text-slate-900">Rejoignez la partie acaStrat</p>
-      <Qr svg={a.qr} taille="h-[50vh] w-[50vh]" />
-      <p className="font-mono text-6xl font-bold degrade">{a.url}</p>
+      <div className="flex w-full max-w-7xl flex-wrap items-center justify-center gap-x-16 gap-y-8">
+        <div className="space-y-4 text-center">
+          <p className="text-2xl text-slate-600">Sur ordinateur, tapez dans la <strong className="text-slate-900">barre d'adresse</strong> :</p>
+          <AdresseTapee url={a.url} className="text-[clamp(2.5rem,6vw,6rem)] font-bold" />
+        </div>
+        <div className="flex flex-col items-center gap-3">
+          <Qr svg={a.qr} taille="h-[32vh] w-[32vh]" />
+          <p className="text-xl text-slate-600">ou scannez avec un téléphone</p>
+        </div>
+      </div>
       <p className="text-2xl text-slate-600">Puis saisissez le code de votre équipe · {appareils} appareil(s) connecté(s)</p>
       <p className="text-sm text-slate-400">Cliquez ou appuyez sur Échap pour revenir à la console.</p>
     </div>

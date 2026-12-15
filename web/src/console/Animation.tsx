@@ -36,7 +36,7 @@ export function Animation() {
           <ul className="space-y-1.5">
             <li><Case />PC de l'enseignant sur secteur, mise en veille désactivée (Paramètres, Alimentation).</li>
             <li><Case />Lancer <code>acaStrat.exe</code> : la fenêtre de texte reste ouverte toute la séance (la fermer arrête le jeu).</li>
-            <li><Case />Console, onglet « Salle et réseau » : une adresse en 192.168…, 10… ou 172… ; scanner l'adresse de test avec un téléphone sur le même Wi-Fi ; page verte attendue. Sous Windows, « Autoriser acaStrat dans le pare-feu ».</li>
+            <li><Case />Console, onglet « Salle et réseau » : une adresse en 192.168…, 10… ou 172… ; ouvrir l'adresse de test depuis un autre appareil que ce poste (ordinateur ou téléphone) sur le même Wi-Fi ; page verte attendue. Sous Windows, « Autoriser acaStrat dans le pare-feu ».</li>
             <li><Case />Créer la session : scénario <code>classe-depart-identique</code>, nombre total de périodes pour tout le cours (6 à 8), <strong>période d'entraînement cochée</strong>. Le scénario compte 5 entreprises : au plus 5 équipes de 3 à 5 étudiants ; les places restantes vont aux bots (niveau « normal » pour commencer).</li>
             <li><Case />Préparer les codes d'équipe (onglet « Partie ») : un par équipe, sur un papier ou au tableau. Noter la graine affichée.</li>
             <li><Case />Ouvrir <code>/guide</code> sur un poste pour le montrer ; il est aussi lié depuis l'écran de connexion des étudiants.</li>
@@ -45,7 +45,7 @@ export function Animation() {
 
         <Partie titre="Déroulé type d'une première séance de 3 heures" coupable>
           <Tableau entetes={["Horaire", "Étape", "Ce que fait l'enseignant"]} lignes={[
-            ["0:00–0:15", "Connexion", "« Salle et réseau », « Afficher pour la projection » : QR code et adresse au mur. Chaque équipe se connecte avec son code ; vérifier « Appareils connectés »."],
+            ["0:00–0:15", "Connexion", "« Salle et réseau », « Afficher pour la projection » : adresse et QR code au mur (sur ordinateur : la taper dans la barre d'adresse, pas dans Google). Chaque équipe se connecte avec son code ; vérifier « Appareils connectés »."],
             ["0:15–0:25", "Présentation", "L'histoire (assistants d'IA, Dialoq établi, Codeq émergent), ce qui compte au classement (indice : 45 % contribution, 20 % part de marché, 20 % croissance, 15 % renouvellement), la règle du budget (20 % de la contribution, non dépensé = perdu)."],
             ["0:25–0:55", "Entraînement", "Consigne : « Changez un prix, répartissez votre publicité, commandez deux études, puis remettez. » Circuler, répondre aux questions."],
             ["0:55–1:05", "Bilan de l'entraînement", "Clôturer, publier, « Projeter le classement ». Montrer où lire : Synthèse, Marchés, Études. Puis « Terminer l'entraînement et lancer la vraie partie »."],
@@ -92,7 +92,7 @@ export function Animation() {
 
         <Partie titre="Si quelque chose tourne mal" coupable>
           <Tableau entetes={["Problème", "Que faire"]} lignes={[
-            ["Un appareil n'atteint pas l'adresse", "Même Wi-Fi que le PC (pas la 4G) ; adresse en http (pas https) avec le port ; pare-feu autorisé. Si aucun téléphone ne passe : isolation des appareils, passer au routeur de voyage ou au point d'accès mobile de Windows (onglet « Salle et réseau »)."],
+            ["Un appareil n'atteint pas l'adresse", "Même Wi-Fi que le PC (pas la 4G) ; adresse en http (pas https) avec le port ; pare-feu autorisé. Si aucun appareil ne passe : isolation des appareils, passer au routeur de voyage ou au point d'accès mobile de Windows (onglet « Salle et réseau »)."],
             ["La fenêtre de acaStrat a été fermée, le PC a planté", "Relancer acaStrat.exe : la partie reprend où elle en était, brouillons compris. Les équipes rechargent la page."],
             ["Une équipe ne voit pas ses résultats", "Recharger la page ; vérifier que la période est publiée (statut « Décisions ouvertes » de la période suivante)."],
             ["Une équipe s'est trompée de code", "Vérifier son nom d'entreprise en haut de l'écran ; « Nouveau code » si besoin."],
