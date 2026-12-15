@@ -207,7 +207,9 @@ def marques_de(h: m09.Historique, entreprise: str, periodes: Sequence[int]) -> l
 
 def indicateurs(registre: Any, etat: Any, entreprise: str, marques: Sequence[str]) -> dict[str, float | None]:
     """Indicateurs décomposés (§4.2) : ventes en sièges, part de marché en valeur (points), contribution après
-    marketing (€) par marque ; contribution nette de la division (€). None : non défini (période 0)."""
+    marketing (€) par marque ; contribution nette de la division (€). None : non défini (période 0).
+    Une marque absente de l'état (lancée dans la période, rejouée sans les décisions qui la lancent) vaut 0 :
+    ni ventes, ni part, ni contribution (journal D29)."""
     vc = etat.sous_etat("marche").ventes_canal
     valeur = ventes_valeur_marque(registre, etat)
     port = etat.sous_etat("portefeuille")
@@ -215,7 +217,7 @@ def indicateurs(registre: Any, etat: Any, entreprise: str, marques: Sequence[str
     sortie: dict[str, float | None] = {}
     for b in marques:
         m = port.marque(b)
-        du_marche = [x.id for x in port.actives() if x.marche == m.marche]
+        du_marche = [x.id for x in port.actives() if m is not None and x.marche == m.marche]
         tot = sum(valeur.get(x, 0.0) for x in du_marche)
         sortie[f"{b}:sieges"] = sum(vc.get(b, {}).values())
         sortie[f"{b}:part_valeur"] = 100.0 * valeur.get(b, 0.0) / tot if tot else 0.0

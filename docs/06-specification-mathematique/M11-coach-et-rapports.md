@@ -379,6 +379,8 @@ Journal D28, à valider. Les actualités publient, dans la rubrique environnemen
 
 Correctif du rejeu : une coupe budgétaire touche le média avant la recherche publicitaire, si bien que la part de recherche **appliquée** peut dépasser le plafond du formulaire. Un rejeu contrefactuel accepte alors cette part (jusqu'à 1), pour que les décisions réelles redonnent la période à l'identique ; la reconduction, elle, la ramène au plafond.
 
+Correctif de la décomposition (jalon PP1, journal D29) : une marque lancée dans la période n'existe pas dans les coalitions rejouées sans les décisions de l'équipe. Ses indicateurs y valent 0 (ventes, part en valeur, contribution) ; la somme Y_{t−1} + H + φ_D + φ_C + φ_E = Y_t reste exacte, et la marque apparaît avec « période précédente » = 0.
+
 ## Références
 
 - Shapley, L. S. (1953). A value for n-person games. In *Contributions to the Theory of Games II*. Princeton University Press.

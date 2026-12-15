@@ -21,6 +21,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E8** (études, rapports et coach) : les 14 études de marché, estimées sur des échantillons de la population simulée (intervalles de Wilson, panel, funnel, échelles sémantiques, carte perceptuelle MDS, analyse conjointe, attribution, expérimentations par rejeu contrefactuel, prévision) ; vues d'équipe filtrées par visibilité ; actualités et rapport d'entreprise ; décomposition causale des variations (valeur de Shapley sur rejeux contrefactuels) et analyse des écarts ; journal de prévisions noté ; coach à règles. Sorties par équipe dans `equipes/<entreprise>/`. Tests de non-fuite et de validité statistique.
 - **E9** (bots concurrents) : entreprises virtuelles qui décident à partir de la seule vue d'une équipe et des règles publiées (croyances tirées des études achetées, diagnostic des menaces, cinq archétypes stratégiques et un Réactif, tactique par levier, lissage, conformité budgétaire, journal de prévisions et raisonnement en console) ; trois niveaux (Facile, Normal, Expert) ; bots de test Reconduction et Aléatoire ; mode tournoi parallèle (100 parties de 8 périodes en moins d'une minute sur 4 cœurs). Tests de non-triche, de validité, de budget, de déterminisme et de réaction.
 - **E10** (Codeq et événements) : marché émergent Codeq, sans marque au départ, avec diffusion en S (innovation, imitation par l'usage, ordre d'adoption Pionniers, Startups, Équipes d'entreprise) ; dérive des besoins (tendances, influence des acteurs, incidents) ; catalogue d'événements annoncés par le scénario ou la console (réglementation avec exclusion ou amende, génération de GPU, alternatives gratuites, conjoncture, incident, hausse de coûts, contrôle des prix, accélérateur Codeq), contrôlés (préavis, bornes) et publiés ; étude des besoins avant lancement ; coach CO-REG ; bots qui entrent sur Codeq selon leur archétype et se mettent en conformité. Vérifié : courbe de diffusion en S, entrée tardive possible mais plus coûteuse.
+- **Jalon PP1** (partie papier) : commandes `papier preparer` et `papier tour` ; classeur Excel de décisions prérempli par équipe et par période, relu et contrôlé avant simulation (erreurs rapportées à la feuille et à la cellule) ; rapport d'équipe Excel ; bots pour les autres entreprises ; partie rejouable. Guide d'animation et questionnaire dans `docs/pp1/`.
 
 ## Démarrage rapide
 
@@ -37,6 +38,10 @@ uv run acastrat tournoi --scenario scenarios/test-minimal.yaml --parties 100 --p
 # --composition rotation|niveaux|fixe ; sorties/tournoi/tournoi.md
 # événements de l'enseignant : <dossier>/periode-<t>/console.yaml, par exemple
 #   - {type: evenement, code: EV-REG, marche: dialoq, attribut: securite, seuil: 6, periode_effet: 4}
+# partie papier (PP1) : voir docs/pp1/guide-animation.md
+uv run acastrat papier preparer --scenario scenarios/test-minimal.yaml --periodes 6 --graine 7 --bots F2=volume:normal,F3=defenseur:normal --partie parties/pp1
+# distribuer parties/pp1/periode-1/<F>.xlsx et parties/pp1/rapports/<F>/rapport-periode-00.xlsx, remettre les classeurs rendus à leur place
+uv run acastrat papier tour --partie parties/pp1
 ```
 
 Voir `CONTRIBUTING.md` pour les règles de développement.

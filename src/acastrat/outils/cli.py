@@ -3,6 +3,10 @@
     acastrat simuler --scenario S.yaml --periodes N --graine G [--decisions DOSSIER] [--bots F2=volume:normal,…] --sortie DOSSIER
     acastrat rejouer --manifeste DOSSIER/manifeste.json
     acastrat tournoi --scenario S.yaml --parties 100 --periodes 8 [--composition rotation|niveaux|fixe] --sortie DOSSIER
+    acastrat papier preparer --scenario S.yaml --periodes 8 --graine G [--bots F2=volume:normal,…] --partie DOSSIER
+    acastrat papier tour --partie DOSSIER
+
+`papier` : partie sur classeurs Excel (jalon PP1), voir `outils/papier.py`.
 
 Entreprises virtuelles (`--bots`) : `F2=volume:normal` (archétype : defenseur, prospecteur, suiveur, volume,
 specialiste, reactif ; niveau : facile, normal, expert), `F3=reconduction` ou `F4=aleatoire`. Un bot décide à
@@ -310,7 +314,8 @@ def _tableau_rd(etat: EtatPeriode) -> list[str]:
 
 
 def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], scenario_id: str, graine: int,
-                   journal: Mapping[int, Mapping[str, Any]] | None = None, leviers: bool = False) -> None:
+                   journal: Mapping[int, Mapping[str, Any]] | None = None, leviers: bool = False) -> dict[str, list[dict[str, Any]]]:
+    """Écrit les sorties ; renvoie les sorties d'équipe de chaque période (par entreprise)."""
     etats = partie.etats
     sortie.mkdir(parents=True, exist_ok=True)
     for etat in etats:
@@ -319,8 +324,9 @@ def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], s
     final = indice_final(partie.registre, partie.scenario, etats) if len(etats) > 1 else {}
     (sortie / "rapport.md").write_text(rapport(etats, scenario_id, graine, final), encoding="utf-8")
     ecrire_classeur(sortie / "rapports.xlsx", etats, final)
-    ecrire_sorties_equipes(sortie, partie, journal, leviers)
+    resumes = ecrire_sorties_equipes(sortie, partie, journal, leviers)
     (sortie / "manifeste.json").write_text(json.dumps(manifeste, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return resumes
 
 
 # ----------------------------------------------------------------------------------------
@@ -460,6 +466,43 @@ def commande_tournoi(args: argparse.Namespace) -> int:
     return 0
 
 
+def commande_papier_preparer(args: argparse.Namespace) -> int:
+    from .papier import preparer
+
+    registre_texte = Path(args.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
+    scenario_texte = Path(args.scenario).read_text(encoding="utf-8")
+    dossier = Path(args.partie)
+    equipes = preparer(dossier, scenario_texte, registre_texte, args.graine, args.periodes, args.bots)
+    print(f"Partie créée dans {dossier} ({args.periodes} périodes, équipes humaines : {', '.join(equipes)}).")
+    print(f"À distribuer : {dossier / 'periode-1'}/<équipe>.xlsx et {dossier / 'rapports'}/<équipe>/rapport-periode-00.xlsx")
+    print("Remettez chaque classeur rendu à sa place, sous le même nom, puis lancez « acastrat papier tour ».")
+    return 0
+
+
+def commande_papier_tour(args: argparse.Namespace) -> int:
+    from .classeur_decisions import ErreurClasseur
+    from .papier import lire_partie, tour
+
+    dossier = Path(args.partie)
+    try:
+        t, equipes, remarques = tour(dossier)
+    except ErreurClasseur as exc:
+        print("Période non simulée : corrigez les classeurs suivants puis relancez.", file=sys.stderr)
+        for m in exc.messages:
+            print(f"- {m}", file=sys.stderr)
+        return 2
+    cfg = lire_partie(dossier)
+    print(f"Période {t} simulée. Empreinte : {cfg['empreintes'][t]}")
+    for r in remarques:
+        print(f"- {r}")
+    print(f"Rapports : {dossier / 'rapports'}/<équipe>/rapport-periode-{t:02d}.xlsx")
+    if t < int(cfg["periodes"]):
+        print(f"Classeurs de la période {t + 1} : {dossier / f'periode-{t + 1}'}/<équipe>.xlsx ({', '.join(equipes)})")
+    else:
+        print(f"Partie terminée. Indice final et classement : {dossier / 'resultats' / 'rapport.md'}")
+    return 0
+
+
 def construire_analyseur() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acastrat", description="Moteur de simulation acaStrat")
     p.add_argument("--version", action="version", version=f"acaStrat {__version__}")
@@ -494,6 +537,20 @@ def construire_analyseur() -> argparse.ArgumentParser:
     o.add_argument("--processus", type=int, default=None, help="processus parallèles (par défaut : nombre de cœurs)")
     o.add_argument("--sortie", required=True)
     o.set_defaults(fonction=commande_tournoi)
+
+    pa = sous.add_parser("papier", help="partie sur classeurs Excel (équipes humaines et bots), tour par tour")
+    ps = pa.add_subparsers(dest="action", required=True)
+    pp = ps.add_parser("preparer", help="crée la partie, les rapports de la période 0 et les classeurs de la période 1")
+    pp.add_argument("--scenario", required=True)
+    pp.add_argument("--registre", help="registre des paramètres (par défaut : docs/07-registre-parametres.yaml)")
+    pp.add_argument("--periodes", type=int, required=True)
+    pp.add_argument("--graine", type=int, required=True)
+    pp.add_argument("--bots", help="entreprises virtuelles, par exemple F2=volume:normal ; les autres sont des équipes humaines")
+    pp.add_argument("--partie", required=True, help="dossier de la partie (créé)")
+    pp.set_defaults(fonction=commande_papier_preparer)
+    pt = ps.add_parser("tour", help="relit les classeurs de la période, simule, écrit les rapports et les classeurs suivants")
+    pt.add_argument("--partie", required=True)
+    pt.set_defaults(fonction=commande_papier_tour)
     return p
 
 

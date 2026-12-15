@@ -95,6 +95,8 @@ Chaque incrément est livré avec ses tests et un rapport Markdown/Excel génér
 
 **Jalon PP1, partie papier** : 6 à 8 tours, décisions dans un classeur Excel modèle, rapports exportés. Objectif : vérifier la compréhension, la charge cognitive, la durée d'un tour et le ressenti de justice. Les retours sont consignés et la spécification est amendée avant la Phase 2.
 
+*État :* outillage prêt (commande `acastrat papier`, classeurs et rapports Excel, `docs/pp1/` ; journal D29). La séance reste à tenir.
+
 ## 6. Phase 2 — Calibration et équilibrage
 
 - **Faits stylisés** : suite de tests qualitatifs, exécutée en intégration continue.
