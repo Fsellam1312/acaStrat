@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
 import { STATUTS } from "./format";
 
-export function Entete({ titre, sousTitre, droite }: { titre: string; sousTitre?: string; droite?: ReactNode }) {
+export function Entete({ titre, sousTitre, droite, large = false }: { titre: string; sousTitre?: string; droite?: ReactNode; large?: boolean }) {
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
-        <div className="flex items-center gap-3">
+      <div className={`mx-auto flex ${large ? "max-w-7xl" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:px-6`}>
+        <div className="flex min-w-0 items-center gap-3">
           <span className="rounded bg-accent-600 px-2 py-1 text-sm font-bold tracking-tight text-white">acaStrat</span>
           <div>
             <div className="font-semibold text-slate-800">{titre}</div>
             {sousTitre && <div className="text-xs text-slate-500">{sousTitre}</div>}
           </div>
         </div>
-        <div className="flex items-center gap-3">{droite}</div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">{droite}</div>
       </div>
     </header>
   );

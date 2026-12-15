@@ -167,3 +167,28 @@ const LIBELLES: Record<string, string> = {
 export const libelle = (id: string) => LIBELLES[id] ?? id;
 
 export const UNITES: Record<string, string> = { indice: "", k_tokens: "k tokens", pourcent: "%", nombre: "" };
+
+/** Marchés dans l'ordre de lecture : le marché établi (Dialoq) avant le marché émergent (Codeq). */
+const ORDRE_MARCHES = ["dialoq", "codeq"];
+export function parMarche<T>(marches: Record<string, T>): [string, T][] {
+  const rang = (k: string) => (ORDRE_MARCHES.indexOf(k) + 1 || ORDRE_MARCHES.length + 1);
+  return Object.entries(marches).sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b));
+}
+
+/** À quoi sert chaque étude (spécification M09, « Répond à »). */
+export const UTILITE_ETUDES: Record<string, string> = {
+  E1: "Qui connaît vos marques ? Qui a l'intention de les acheter ?",
+  E2: "Qui achète quoi, et qui reste fidèle ?",
+  E3: "À quelle étape (notoriété, considération, préférence, achat, fidélité) perdez-vous les clients ?",
+  E4: "Dans quels canaux vos marques sont-elles disponibles ?",
+  E5: "Comment vos marques sont-elles perçues, et que veut chaque segment ?",
+  E6: "Vue d'ensemble : marques et attentes des segments sur une même carte.",
+  E7: "Ce que les clients valorisent vraiment, attribut par attribut.",
+  E8: "Budgets publicitaires des concurrents par marque et par segment, et leurs objectifs de positionnement.",
+  E9: "Commerciaux des concurrents par marque et par canal.",
+  E10: "Quels médias touchent vos cibles, et votre part de voix.",
+  E11: "Comptes résumés de chaque entreprise : chiffre d'affaires, coûts, publicité, R&D…",
+  E12: "Ce que rapporterait un budget publicitaire plus élevé (marché test).",
+  E13: "Ce que rapporteraient des commerciaux en plus (marché test).",
+  E14: "La taille du marché la période prochaine, si rien ne change.",
+};

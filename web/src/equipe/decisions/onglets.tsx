@@ -1,5 +1,5 @@
 import { fmt } from "../../format";
-import { libelle, UNITES } from "../libelles";
+import { libelle, parMarche, UNITES, UTILITE_ETUDES } from "../libelles";
 import { BoutonLien, Case, ChampNombre, Choix, Note, Texte, useEnErreur } from "./champs";
 import type { Aide, JeuDecisions, Journal, Mix, Operation, Prevision, ProjetRD, Repartition } from "./types";
 
@@ -377,7 +377,7 @@ export function OngletRD({ d, maj, aide }: Props) {
           );
         })}
         <div className="flex flex-wrap gap-4">
-          {Object.entries(aide.regles.marches).map(([k, m]) => (
+          {parMarche(aide.regles.marches).map(([k, m]) => (
             <BoutonLien key={k} desactive={actifs >= aide.regles.max_projets_actifs} onClick={() => ajouter(k)}>
               + Nouveau projet {m.nom.split(" ")[0]}
             </BoutonLien>
@@ -468,7 +468,7 @@ export function OngletPortefeuille({ d, maj, aide }: Props) {
           );
         })}
         <div className="flex flex-wrap gap-4">
-          {Object.entries(aide.regles.marches).map(([k, m]) => (
+          {parMarche(aide.regles.marches).map(([k, m]) => (
             <BoutonLien key={k} desactive={dejaLancee(k) || achevesDe(k).length === 0} onClick={() => lancer(k)}>
               + Lancer une marque {m.nom.split(" ")[0]}
             </BoutonLien>
@@ -503,7 +503,7 @@ export function OngletEtudes({ d, maj, aide }: Props) {
         Les études sont livrées avec les résultats de la période. Elles sont estimées sur un échantillon : leurs chiffres comportent une marge
         d'erreur. L'échantillon renforcé la réduit (coût × {fmt.decimal(aide.facteur_renforce)}). Total commandé : <strong>{fmt.euros(total)}</strong>.
       </Note>
-      {Object.entries(aide.regles.marches).map(([k, m]) => (
+      {parMarche(aide.regles.marches).map(([k, m]) => (
         <section key={k}>
           <h3 className="titre-carte">{m.nom}</h3>
           <table className="tableau">
@@ -514,7 +514,10 @@ export function OngletEtudes({ d, maj, aide }: Props) {
                 const i = d.etudes.findIndex((x) => x.type === e.type && x.marche === k);
                 return (
                   <tr key={e.type} className={c ? "bg-accent-50" : ""}>
-                    <td>{e.nom} <span className="text-xs text-slate-400">{e.type}</span></td>
+                    <td>
+                      {e.nom} <span className="text-xs text-slate-400">{e.type}</span>
+                      {UTILITE_ETUDES[e.type] && <div className="text-xs text-slate-500">{UTILITE_ETUDES[e.type]}</div>}
+                    </td>
                     <td className="nombre">{fmt.euros(e.prix)}</td>
                     <td><Case valeur={!!c} chemin={i >= 0 ? `etudes[${i}]` : undefined} onChange={(b) => basculer(e.type, k, b)} /></td>
                     <td>{e.renforcable && <Case valeur={!!c?.renforce} desactive={!c} chemin={i >= 0 ? `etudes[${i}].renforce` : undefined}

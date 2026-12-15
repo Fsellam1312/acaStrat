@@ -593,8 +593,9 @@ def _regles(vue: VueEquipe, registre: Any) -> list[dict[str, Any]]:
         marches = {mm for mm, d in act["marches"].items() if any(x["entreprise"] == vue.entreprise for x in d["marques"])}
         for marche in sorted(marches):
             if not any(e["marche"] == marche for p in range(t - k + 1, t + 1) for e in vue.etudes[p]):
+                nom_marche = str(registre.monde["marches"][marche].get("nom", marche)).split(" (")[0]
                 messages.append(_message("CO-AVEUGLE", "information", "A2",
-                                         f"Vous décidez sans données récentes sur le marché {marche} : aucune étude depuis {k} périodes.",
+                                         f"Vous décidez sans données récentes sur le marché {nom_marche} : aucune étude depuis {k} périodes.",
                                          "catalogue des études"))
 
     # CO-PROMESSE : perception estimée (E5) nettement au-dessus de ce que laisse attendre la valeur physique.

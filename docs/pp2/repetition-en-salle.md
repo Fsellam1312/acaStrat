@@ -7,7 +7,7 @@ l'objet de cette liste, à dérouler une fois, idéalement une semaine avant la 
 ## Matériel
 
 - Le PC de l'enseignant, avec l'exécutable décompressé (dossier `acaStrat`, voir `LISEZMOI.txt`).
-- Deux ou trois téléphones ou ordinateurs portables (collègues, étudiants volontaires).
+- Deux ou trois téléphones ou ordinateurs portables (collègues, étudiants volontaires), dont si possible un Mac avec Safari et un iPhone : les étudiants n'ont besoin que d'un navigateur, mais seul Chromium a été vérifié jusqu'ici.
 - Si possible, le plan A : un routeur de voyage (environ 30 €), et le chargeur du PC.
 
 ## Déroulé
@@ -19,6 +19,7 @@ l'objet de cette liste, à dérouler une fois, idéalement une semaine avant la 
 | 3 | Pare-feu : « Autoriser acaStrat dans le pare-feu » | Invite d'administrateur, puis « règle en place » | Sans droits d'administrateur : demander au service informatique, ou plan B |
 | 4 | Sur un téléphone en Wi-Fi (pas en 4G), scanner le QR code de l'adresse de test | Page verte « Cet appareil atteint le serveur » ; la console l'affiche | Isolation des appareils probable : passer au plan A ou B, puis recommencer à l'étape 2 |
 | 5 | Créer une session `classe-depart-identique`, 2 périodes ; donner un code à chaque appareil | Chaque appareil se connecte ; « Appareils connectés » augmente | Vérifier l'adresse saisie (http, pas https ; le port) |
+| 5 bis | Sur un Mac (Safari) et un iPhone, ouvrir chaque onglet de décision et de résultats, puis la page `/guide` | Tout s'affiche ; les tableaux défilent dans leur cadre sur le téléphone | Noter l'écran et le navigateur ; essayer Chrome ou Firefox en attendant |
 | 6 | Sur deux appareils de la même équipe, modifier un prix | L'autre appareil se met à jour en quelques secondes | — |
 | 7 | Accorder un prêt à une équipe (onglet « Événements et prêts ») | Le budget de l'équipe augmente aussitôt sur son écran | — |
 | 8 | Couper le Wi-Fi d'un appareil 30 s, le rétablir | L'appareil retrouve son formulaire sans rien perdre | Recharger la page |

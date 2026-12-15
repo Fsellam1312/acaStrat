@@ -72,6 +72,7 @@ function Connexion() {
         </div>
         {connexion.error && <Message type="erreur">{connexion.error.message}</Message>}
         <button className="bouton w-full" disabled={connexion.isPending || code.trim().length < 4}>Se connecter</button>
+        <p className="text-center text-sm"><a className="lien" href="/guide" target="_blank" rel="noopener">Lire le guide de l'équipe</a></p>
       </form>
     </div>
   );
@@ -89,17 +90,19 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
   return (
     <div className="min-h-screen">
       <Entete
+        large
         titre={`${etat.nom_entreprise} (${etat.entreprise})`}
         sousTitre={`${etat.session}${etat.pseudo ? ` · ${etat.pseudo}` : ""}`}
         droite={
           <>
             <span className="text-sm text-slate-600">Période {etat.periode} / {etat.nb_periodes}</span>
             <Statut statut={etat.statut} />
+            <a className="lien text-sm" href="/guide" target="_blank" rel="noopener">Guide</a>
             <button className="bouton-secondaire" onClick={() => deconnexion.mutate()}>Quitter</button>
           </>
         }
       />
-      <main className="mx-auto max-w-7xl space-y-6 p-6">
+      <main className="mx-auto max-w-7xl space-y-6 p-3 sm:p-6">
         <div className="flex gap-2">
           {([["decisions", `Décisions de la période ${etat.periode}`], ["resultats", "Résultats"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setVue(k)}

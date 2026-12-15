@@ -7,7 +7,9 @@ const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const pourcent = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 const absent = "—";
-const garde = (f: (x: number) => string) => (x: number | null | undefined) => (x == null || Number.isNaN(x) ? absent : f(x));
+// `+ 0` transforme −0 en 0 ; un montant qui s'arrondit à zéro s'affiche « 0 € », jamais « −0 € ».
+const garde = (f: (x: number) => string) => (x: number | null | undefined) =>
+  (x == null || Number.isNaN(x) ? absent : f(x + 0).replace(/^[-−](0(?:[,.]0+)?)(?!\d)/, "$1"));
 
 export const fmt = {
   euros: garde((x) => euros0.format(x)),

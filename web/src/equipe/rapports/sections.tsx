@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Indicateur, Message } from "../../commun";
 import { fmt } from "../../format";
-import { libelle } from "../libelles";
+import { libelle, parMarche } from "../libelles";
 import { Barres, couleurEntreprise, Courbes, type Serie } from "./graphiques";
 import type { Contexte, Rapport } from "./types";
 
@@ -112,7 +112,7 @@ export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           </ul>
         </Bloc>
       )}
-      {Object.entries(r.actualites.marches).map(([k, m]) => {
+      {parMarche(r.actualites.marches).map(([k, m]) => {
         const attributs = [...new Set(m.marques.flatMap((b) => Object.keys(b.attributs)))];
         return (
           <Bloc key={k} titre={ctx.nomMarche(k)}>
@@ -127,10 +127,10 @@ export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
                 <tbody>
                   {[...m.marques].sort((a, b) => b.part_valeur - a.part_valeur).map((b) => (
                     <tr key={b.marque} className={b.entreprise === ctx.entreprise ? "bg-accent-50 font-medium" : ""}>
-                      <td>{b.nom} <span className="text-xs text-slate-400">{b.marque}</span>
+                      <td className="whitespace-nowrap">{b.nom} <span className="text-xs text-slate-400">{b.marque}</span>
                         {b.nouvelle && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800">nouvelle</span>}
                         {b.modifiee && <span className="ml-1 rounded bg-sky-100 px-1.5 text-xs text-sky-800">modifiée</span>}</td>
-                      <td>{ctx.nomEntreprise(b.entreprise)}</td>
+                      <td className="whitespace-nowrap">{ctx.nomEntreprise(b.entreprise)}</td>
                       <td className="nombre">{fmt.prix(b.prix)}</td>
                       <td className="nombre">{fmt.entier(b.sieges)}</td>
                       <td className="nombre">{fmt.pourcent(b.part_volume)}</td>
