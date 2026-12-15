@@ -18,7 +18,13 @@ async function appel<T>(methode: string, chemin: string, corps?: unknown): Promi
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
   const texte = await reponse.text();
-  const donnees = texte ? JSON.parse(texte) : null;
+  let donnees: { detail?: unknown; erreur?: unknown } | null = null;
+  try {
+    donnees = texte ? JSON.parse(texte) : null;
+  } catch {
+    // Réponse qui n'est pas du JSON (erreur interne du serveur, page d'erreur) : message lisible plutôt qu'une erreur de syntaxe.
+    throw new ErreurApi(reponse.status, reponse.ok ? "réponse illisible du serveur" : `erreur du serveur (${reponse.status}) : réessayez ; si elle persiste, notez l'action faite et relancez acaStrat`, null);
+  }
   if (!reponse.ok) {
     const detail = donnees?.detail;
     const message = typeof detail === "string" ? detail : Array.isArray(detail) ? "saisie invalide" : `erreur ${reponse.status}`;

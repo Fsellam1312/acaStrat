@@ -78,3 +78,15 @@ def test_recommencer_refuse_avant_le_debut(tmp_path):
         _creer(c, entrainement=False)
         assert c.post("/api/v1/console/recommencer", headers=H).status_code == 409
         assert c.post("/api/v1/console/recommencer").status_code == 403  # sans en-tête d'écriture
+
+
+def test_bot_a_un_niveau_interdit_refuse_proprement(tmp_path):
+    # Le bot réactif n'existe qu'au niveau facile : la création est refusée avec un message lisible (pas une erreur 500)
+    # et ne laisse aucune session à moitié créée ; la session suivante se crée normalement.
+    with TestClient(creer_app(_config(tmp_path))) as c:
+        _console(c)
+        places = {**PLACES, "F2": "reactif:normal"}
+        r = c.post("/api/v1/console/sessions", headers=H, json={"nom": "Classe", "scenario": SCENARIO_TEST.name, "periodes": 2, "places": places})
+        assert r.status_code == 400 and "facile" in r.json()["detail"]
+        assert c.get("/api/v1/console/etat").json()["session"] is None
+        assert _creer(c, entrainement=False)

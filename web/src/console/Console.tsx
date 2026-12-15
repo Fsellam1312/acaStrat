@@ -135,7 +135,7 @@ const PLACES = [
   ["suiveur:normal", "Bot suiveur"],
   ["volume:normal", "Bot volume"],
   ["specialiste:normal", "Bot spécialiste"],
-  ["reactif:normal", "Bot réactif"],
+  ["reactif:facile", "Bot réactif (toujours facile)"],
 ] as const;
 
 function NouvelleSession({ scenarios, annuler, fin }: { scenarios: string[]; annuler?: () => void; fin: () => void }) {

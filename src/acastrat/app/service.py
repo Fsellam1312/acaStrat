@@ -157,7 +157,7 @@ class Service:
                 r = await self._calculer(moteur.w_initialiser, sid, cfg)
                 if not r["humains"]:
                     raise ErreurService(400, "aucune équipe humaine : toutes les entreprises sont des bots")
-            except (ErreurMoteur, ErreurService) as exc:
+            except (ErreurMoteur, ErreurService, ValueError) as exc:  # ValueError : bot incompatible avec le scénario ou le niveau
                 self.base.cx.execute("DELETE FROM sessions WHERE id=?", (sid,))
                 if isinstance(exc, ErreurService):
                     raise
