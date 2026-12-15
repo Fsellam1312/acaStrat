@@ -55,7 +55,7 @@ Tous les postes sont sur le même Wi-Fi. Sur le poste de l'enseignant :
 uv run acastrat serveur            # options : --port 8000 --donnees donnees --scenarios scenarios
 ```
 
-Le serveur affiche deux adresses : la console de l'enseignant (`http://127.0.0.1:8000/console`, utilisable sur ce poste seulement) et l'adresse à donner aux étudiants (`http://<adresse IP du poste>:8000/`). Au premier lancement, la console demande de choisir un mot de passe. Créez la session (scénario, nombre de périodes, équipe ou bot pour chaque entreprise), puis distribuez les codes d'équipe affichés. La partie est enregistrée dans `donnees/acastrat.sqlite` et reprend après un redémarrage.
+Le serveur affiche deux adresses : la console de l'enseignant (`http://127.0.0.1:8000/console`, utilisable sur ce poste seulement) et l'adresse à donner aux étudiants (`http://<adresse IP du poste>:8000/`). Au premier lancement, la console demande de choisir un mot de passe. Créez la session (scénario, nombre de périodes, équipe ou bot pour chaque entreprise), puis distribuez les codes d'équipe affichés. Pour une classe, choisissez le scénario `classe-depart-identique` : 5 entreprises qui partent à égalité stricte, aux montants calibrés (voir `docs/calibration/rapport-v0.1.md`) ; `test-minimal` sert aux tests du moteur. La partie est enregistrée dans `donnees/acastrat.sqlite` et reprend après un redémarrage.
 
 Si les étudiants n'atteignent pas l'adresse : autorisez Python dans le pare-feu de Windows (réseau privé) et vérifiez que le Wi-Fi n'isole pas les appareils entre eux (fréquent sur les réseaux d'établissement ou « invités » ; un routeur de voyage ou un partage de connexion règle le problème).
 

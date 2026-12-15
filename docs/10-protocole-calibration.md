@@ -51,7 +51,7 @@ C'est le travail de conception du scénario de référence, avant tout ajustemen
 
 Le scénario de référence est construit pour que la période 0 respecte les ordres de grandeur suivants. Ce sont des hypothèses de conception, **à vérifier** auprès de sources sectorielles au moment de la calibration :
 - **Marge après coût de service** (CAvM / CA) d'une marque Dialoq moyenne : 50 à 65 %. Les services d'IA ont des marges brutes inférieures au logiciel classique (70–80 %) à cause du coût d'inférence.
-- **Dépenses marketing** (publicité, force commerciale, digital) : 15 à 30 % du CA d'une marque établie.
+- **Dépenses marketing** (publicité, force commerciale, digital) : 5 à 10 % du CA d'une marque établie. La cible initiale (15 à 30 %) est incompatible avec la règle de budget de 20 % de la contribution nette : en régime permanent, les dépenses budgétées ne dépassent pas m · CA / 6, soit 10 % du CA pour une marge m de 60 % (D33).
 - **Budget de la division** (20 % de la contribution nette) compris entre son plancher et son plafond pour la grande majorité des entreprises : le plancher et le plafond doivent rester des garde-fous et non la règle (critère C4).
 - **Différenciation initiale** : les 10 marques Dialoq (5 entreprises × 2) couvrent les 5 segments de façon imparfaite. Au moins un segment est mal servi (une opportunité visible dans les études de la période 0), et au moins deux marques se chevauchent (une cannibalisation à gérer).
 - **Positions de départ équivalentes en valeur** : en mode « départ différencié », aucune entreprise n'a un indice de période 0 qui s'écarte de plus de ±10 % de la moyenne.

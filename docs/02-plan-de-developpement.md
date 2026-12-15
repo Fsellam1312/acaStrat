@@ -122,6 +122,7 @@ Incréments (D30) :
 | P1 | Base SQLite, service de calcul dans un processus séparé, API équipe et console, sécurité (codes, cookies signés, console locale), commande `acastrat serveur`, squelette d'interface (connexion, accueil équipe avec résultats publiés, console : mot de passe, création de session, codes, clôture, publication, réouverture) | Fait |
 | P2 | Formulaires de décision étudiants (mix, médias, force commerciale, capacité, R&D, portefeuille, études, initiatives, journal), contrôle en direct et budget restant | Fait |
 | P3 | Rapports et études dans l'interface, graphiques (carte perceptuelle, tendances, décomposition, écarts) | Fait |
+| C1 | Calibration du scénario de classe (D33) : départ identique à 5 entreprises, coûts du calcul et budgets ; premier relevé des critères d'équilibre (`docs/calibration/rapport-v0.1.md`) | Fait (équilibre des stratégies à poursuivre) |
 | P4 | Console complète : événements, prêts, variables internes, exports, sauvegarde et restauration, WebSocket | À faire |
 | P5 | Lanceur Windows (exécutable, QR code, pare-feu, diagnostic d'isolation Wi-Fi), jalon PP2 | À faire |
 
