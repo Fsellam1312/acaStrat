@@ -257,3 +257,9 @@ def test_formulaire_detaille_controle_budget_et_journal(serveur):
     assert m["journal"]["1"]["F1"]["previsions"][0]["valeur"] == 250000.0
     r1 = f1.get("/api/v1/equipe/rapports/1").json()
     assert r1["etudes"], "l'étude commandée doit être livrée"
+
+    # Règles publiées pour la lecture des rapports : noms des entreprises, des marchés et des études.
+    regles = f1.get("/api/v1/equipe/regles").json()
+    assert sorted(regles["entreprises"]) == ["F1", "F2", "F3", "F4"]
+    assert set(regles["marches"]) == set(aide["regles"]["marches"]) and etude["type"] in regles["etudes"]
+    assert TestClient(c.app).get("/api/v1/equipe/regles").status_code == 401

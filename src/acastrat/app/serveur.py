@@ -209,6 +209,11 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
         s, f, _ = equipe(request)
         return {"periodes": service(request).rapports(s, f)}
 
+    @app.get("/api/v1/equipe/regles")
+    async def regles(request: Request) -> dict[str, Any]:
+        s, f, _ = equipe(request)
+        return service(request).regles(s, f)
+
     @app.get("/api/v1/equipe/rapports/{t}")
     async def rapport(t: int, request: Request) -> Any:
         s, f, _ = equipe(request)

@@ -22,6 +22,8 @@ from concurrent.futures import Executor
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from .. import __version__
 from ..engine.erreurs import ErreurMoteur
 from ..outils.tournoi import lire_place
@@ -204,6 +206,15 @@ class Service:
             raise ErreurService(423, "la période est clôturée")
         self.base.ecrire_brouillon(s["id"], entreprise, s["periode"], b["decisions"], b["journal"], version, True, auteur)
         return {"version": version, "soumis": True, "validation": r["validation"]}
+
+    def regles(self, s: Any, entreprise: str) -> dict[str, Any]:
+        """Règles publiées utiles à la lecture des rapports (noms des marchés, segments, attributs, axes, études)."""
+        aide = self.base.formulaire(s["id"], 1, entreprise)
+        if aide is None:
+            raise ErreurService(404, "règles indisponibles")
+        entreprises = yaml.safe_load(s["scenario"]).get("entreprises", [])
+        return {**aide["regles"], "etudes": {e["type"]: e["nom"] for e in aide["etudes"]},
+                "entreprises": {str(e["id"]): str(e.get("nom", e["id"])) for e in entreprises}}
 
     def rapports(self, s: Any, entreprise: str) -> list[int]:
         return list(range(s["publiee"] + 1))

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
-import { Chargement, Entete, Indicateur, Message, Statut } from "../commun";
-import { fmt } from "../format";
+import { Chargement, Entete, Message, Statut } from "../commun";
 import { Decisions } from "./decisions/Decisions";
+import { Resultats } from "./rapports/Resultats";
 
 type EtatEquipe = {
   session: string;
@@ -68,27 +68,10 @@ function Connexion() {
   );
 }
 
-type Rapport = {
-  periode: number;
-  actualites: {
-    entreprises: { entreprise: string; chiffre_affaires: number; contribution_nette: number; indice: number }[];
-    marches: Record<string, { taille_sieges: number; taille_valeur: number; marques: Marque[] }>;
-  };
-  rapport: { budget_suivant: number };
-  coach: { actif: boolean; affiches: { id: string; gravite: string; texte: string; lien: string }[] };
-};
-type Marque = { marque: string; entreprise: string; nom: string; prix: number; sieges: number; part_volume: number; part_valeur: number };
-
 function Accueil({ etat }: { etat: EtatEquipe }) {
   const client = useQueryClient();
-  const [periodeVue, setPeriodeVue] = useState<number | null>(null);
-  const vue = periodeVue ?? etat.publiee;
   const [vueChoisie, setVue] = useState<"decisions" | "resultats" | null>(null);
   const vueActive = vueChoisie ?? (etat.statut === "ouverte" ? "decisions" : "resultats");
-  const rapport = useQuery({
-    queryKey: ["equipe", "rapport", vue],
-    queryFn: () => api.lire<Rapport>(`/api/v1/equipe/rapports/${vue}`),
-  });
   const deconnexion = useMutation({
     mutationFn: () => api.envoyer("/api/v1/equipe/deconnexion"),
     onSuccess: () => client.invalidateQueries({ queryKey: ["equipe"] }),
@@ -120,66 +103,9 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
           etat.statut === "terminee" ? <Message type="info">La partie est terminée. Merci !</Message>
             : <Decisions periode={etat.periode} statut={etat.statut} />
         ) : (
-        <section className="carte">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="titre-carte !mb-0">Résultats de fin de période {vue}</h2>
-            <div className="flex gap-1">
-              {Array.from({ length: etat.publiee + 1 }, (_, p) => (
-                <button key={p} onClick={() => setPeriodeVue(p)}
-                  className={`rounded px-3 py-1 text-sm ${p === vue ? "bg-accent-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-          {rapport.isPending ? <Chargement /> : rapport.error ? <Message type="erreur">{rapport.error.message}</Message> :
-            <Synthese rapport={rapport.data} entreprise={etat.entreprise} />}
-        </section>
+          <Resultats entreprise={etat.entreprise} publiee={etat.publiee} />
         )}
       </main>
-    </div>
-  );
-}
-
-function Synthese({ rapport, entreprise }: { rapport: Rapport; entreprise: string }) {
-  const moi = rapport.actualites.entreprises.find((e) => e.entreprise === entreprise);
-  const marques = Object.entries(rapport.actualites.marches).flatMap(([marche, m]) => m.marques.map((b) => ({ ...b, marche })));
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Indicateur libelle="Chiffre d'affaires" valeur={fmt.euros(moi?.chiffre_affaires)} />
-        <Indicateur libelle="Contribution nette" valeur={fmt.euros(moi?.contribution_nette)} />
-        <Indicateur libelle="Indice de performance" valeur={fmt.decimal(moi?.indice)} />
-        <Indicateur libelle="Budget de la période suivante" valeur={fmt.euros(rapport.rapport.budget_suivant / 100)} />
-      </div>
-      <div className="overflow-x-auto">
-        <table className="tableau">
-          <thead>
-            <tr><th>Marque</th><th>Entreprise</th><th>Marché</th><th className="nombre">Prix</th><th className="nombre">Sièges vendus</th>
-              <th className="nombre">Part en volume</th><th className="nombre">Part en valeur</th></tr>
-          </thead>
-          <tbody>
-            {marques.map((b) => (
-              <tr key={b.marque} className={b.entreprise === entreprise ? "bg-accent-50 font-medium" : ""}>
-                <td>{b.nom} <span className="text-xs text-slate-400">{b.marque}</span></td>
-                <td>{b.entreprise}</td><td>{b.marche}</td>
-                <td className="nombre">{fmt.prix(b.prix)}</td><td className="nombre">{fmt.entier(b.sieges)}</td>
-                <td className="nombre">{fmt.pourcent(b.part_volume)}</td><td className="nombre">{fmt.pourcent(b.part_valeur)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rapport.coach.actif && rapport.coach.affiches.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="titre-carte">Coach</h3>
-          {rapport.coach.affiches.map((m) => (
-            <Message key={m.id} type={m.gravite === "alerte" ? "erreur" : "info"}>
-              {m.texte} <span className="text-xs opacity-70">Voir : {m.lien}.</span>
-            </Message>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
