@@ -29,14 +29,14 @@ from .etat import (
 from .graines import Graines
 from .modules import DECLARATIONS, Contexte, Declaration
 from .modules.communs import marche_du_segment, par_segment
-from .modules.m01_choix import DonneesMarche, marche_initial
+from .modules.m01_choix import DonneesMarche, marche_initial, v0_offre_reference
 from .modules.m02_perceptions import perceptions_initiales
 from .modules.m03_communication import calculer as communication_calculee
 from .modules.m03_communication import plans_depuis_formulaires
 from .modules.m04_distribution import calculer as distribution_calculee
 from .modules.m04_distribution import couts_digitaux
 from .modules.m05_demande import ancre_v0, demande_initiale
-from .modules.m06_rd import projets_initiaux
+from .modules.m06_rd import projets_initiaux, statut_conformite
 from .modules.m07_capacite import etat_initial as capacite_initiale
 from .modules.m08_finance import chiffre_affaires_initial
 from .modules.m10_environnement import environnement_initial
@@ -58,7 +58,9 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
                projet=projet_de_base[m.id])
         for m in scenario.marques
     )
-    portefeuille = EtatPortefeuille(marques=marques, projets=tuple(projets))
+    env = environnement_initial(registre)
+    portefeuille = EtatPortefeuille(marques=marques, projets=tuple(projets),
+                                    non_conformes=figer(statut_conformite(marques, env.evenements)))
     appliquees = {}
     for f in scenario.ids_entreprises():
         formulaires = normaliser(scenario.decisions_initiales[f], f, scenario.marques_de(f), registre)
@@ -66,7 +68,6 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
     formulaires = {f: d.formulaires for f, d in appliquees.items()}
     ids = scenario.ids_entreprises()
 
-    env = environnement_initial(registre)
     demande0 = demande_initiale(registre, env)
     prix = {b: mix["prix"] for f in formulaires.values() for b, mix in f["mix"].items()}
     perceptions = perceptions_initiales(registre, portefeuille, env, demande0.population, prix)
@@ -117,6 +118,10 @@ def etat_initial(scenario: Scenario, registre: Registre, graines: Graines) -> Et
         if p > 0 and marques_par_marche.get(marche_du_segment(registre, s))
     }
     marche, v0 = marche_initial(donnees, penetration)
+    for s in sorted(demande0.population):  # marchés émergents : V0 ancré sur une offre de référence (D28)
+        m = marche_du_segment(registre, s)
+        if s not in v0 and s in env.ideaux and not marques_par_marche.get(m):
+            v0[s] = v0_offre_reference(registre, graines, env, m, s, float(par_segment(registre, "m05.penetration_reference", s)))
     demande = demande_initiale(registre, env, {s: ancre_v0(registre, s, v, env) for s, v in v0.items()})
 
     ca0 = chiffre_affaires_initial(portefeuille, marche, distribution)

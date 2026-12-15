@@ -49,9 +49,9 @@ def plafonds(registre: Registre, formulaires_par_entreprise: Mapping[str, Mappin
 # ----------------------------------------------------------------------------------------
 # §4.2 Parc propre
 # ----------------------------------------------------------------------------------------
-def lot(registre: Registre, periode_achat: int, capacite: float) -> dict[str, Any]:
+def lot(registre: Registre, periode_achat: int, capacite: float, evenements: Sequence[Any] = ()) -> dict[str, Any]:
     """Lot acheté en `periode_achat` : valeur (centimes) et opex (€ / UC) de sa génération."""
-    prix = prix_calcul(registre, periode_achat)
+    prix = prix_calcul(registre, periode_achat, evenements)
     return {
         "periode_achat": periode_achat,
         "capacite": float(capacite),
@@ -148,6 +148,7 @@ def preparer(
     prec: EtatCapacite | None,
     cumul_initial: Mapping[str, float] | None = None,
     parc_initial: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    evenements: Sequence[Any] = (),
 ) -> EtatCapacite:
     """Intensités, parc, allocation, réservations et plafonds de la période."""
     marques = {m.id: m for m in portefeuille.actives()}
@@ -164,7 +165,7 @@ def preparer(
         lots = list(parc_initial.get(f, ())) if prec is None else [dict(l) for l in prec.parc.get(f, ())]
         achat = float(d["capacite"]["achat_parc_uc"])
         if achat > 0 and periode > 0:  # pas d'achat en période 0 : le parc initial vient du scénario
-            nouveau = lot(registre, periode, achat)
+            nouveau = lot(registre, periode, achat, evenements)
             lots.append(nouveau)
             investissement[f] = nouveau["valeur"]
         parcs[f] = tuple(lots)
@@ -189,7 +190,8 @@ def preparer(
 
 def executer_allocation(ctx: Contexte) -> Sortie:
     formulaires = {f: d.formulaires for f, d in ctx.decisions.items()}
-    etat = preparer(ctx.registre, ctx.periode, formulaires, ctx.courant("portefeuille"), ctx.precedent.sous_etat("capacite"))
+    etat = preparer(ctx.registre, ctx.periode, formulaires, ctx.courant("portefeuille"), ctx.precedent.sous_etat("capacite"),
+                    evenements=ctx.courant("env").evenements)
     return Sortie(sous_etats={"capacite": etat})
 
 
@@ -289,7 +291,8 @@ def executer_reglement(ctx: Contexte) -> Sortie:
 
 def etat_initial(registre: Registre, scenario: Any, formulaires: Mapping[str, Mapping[str, Any]], portefeuille: EtatPortefeuille, env: Any) -> EtatCapacite:
     """Période 0 : intensités, parc initial et coût unitaire estimé pour la période 1 (sans historique)."""
-    parc = {e.id: tuple(lot(registre, l["periode_achat"], l["capacite"]) for l in e.parc_initial) for e in scenario.entreprises}
+    parc = {e.id: tuple(lot(registre, l["periode_achat"], l["capacite"], env.evenements) for l in e.parc_initial)
+            for e in scenario.entreprises}
     etat = preparer(
         registre, 0, formulaires, portefeuille, None,
         cumul_initial={m.id: m.sieges_cumules for m in scenario.marques}, parc_initial=parc,

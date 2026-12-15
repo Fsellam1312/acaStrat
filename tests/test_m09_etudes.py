@@ -103,7 +103,10 @@ def test_biais_d_attribution_au_dernier_contact(registre):
 
 def test_biais_d_optimisme_codeq(partie, registre):
     assert m9.biais_optimisme(partie, 2, "dialoq") == 0.0
-    assert m9.biais_optimisme(partie, 2, "codeq") == pytest.approx(registre.valeur("m09.biais_optimisme_codeq"))
+    eveil = partie.etats[2].sous_etat("demande").eveil
+    moyen = sum(eveil[s] for s in ("pionniers", "startups", "equipes_entreprise")) / 3
+    assert 0 < moyen < 0.1  # signaux faibles avant tout lancement (M05 §4.4)
+    assert m9.biais_optimisme(partie, 2, "codeq") == pytest.approx(registre.valeur("m09.biais_optimisme_codeq") * (1 - moyen))
     vrai = m9.projection(partie, 2, "dialoq", 1)
     ratios = []
     for g in range(400):

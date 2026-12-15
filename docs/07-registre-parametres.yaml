@@ -228,7 +228,7 @@ m05:
   pub_primaire_max:    {sym: "g^pub,max_m", desc: "effet maximal de la publicité de l'industrie sur la croissance", classe: L, valeur: {dialoq: 0.02, codeq: null}, bornes: [0.0, 0.08], statut: indicatif, note: "plus élevé sur Codeq"}
   pub_primaire_e50:    {sym: "E_50,m", desc: "pression de l'industrie à mi-effet", classe: E, valeur: null, statut: a_calibrer}
   bass_innovation:     {sym: "p_s", desc: "coefficient d'innovation (Bass)", classe: L, valeur: null, bornes: [0.02, 0.05], statut: a_calibrer, source: "Sultan, Farley & Lehmann 1990"}
-  bass_imitation:      {sym: "q_s", desc: "coefficient d'imitation (Bass), appliqué à l'usage", classe: E, valeur: null, bornes: [0.6, 0.9], statut: a_calibrer, note: "écart assumé à la littérature (q ≈ 0,38) : rythme rapide, Q10"}
+  bass_imitation:      {sym: "q_s", desc: "coefficient d'imitation (Bass), appliqué au taux d'usage (sièges achetés / population)", classe: E, valeur: null, bornes: [1.0, 4.0], statut: a_calibrer, note: "q de la littérature (≈ 0,38) divisé par la part d'usage des éveillés (≈ 0,3) et par W, puis relevé pour le rythme rapide (Q10) ; D28"}
   eveil_sans_marque:   {sym: "x_0", desc: "éveil de Codeq avant toute marque", classe: E, valeur: 0.2, bornes: [0.0, 0.5], statut: indicatif}
   diffusion_max:       {sym: "h_max", desc: "plafond de diffusion annuelle", classe: E, valeur: 0.5, bornes: [0.3, 0.7], statut: indicatif}
   influence_segments:
@@ -354,7 +354,7 @@ m10:
   pression_prix:       {sym: "d_s", desc: "pression de scénario sur les prix, par segment", classe: S, valeur: null, statut: a_calibrer}
   baisse_calcul:       {sym: "g_c", desc: "baisse tendancielle annuelle du prix du calcul", classe: S, valeur: null, bornes: [0.05, 0.10], statut: a_calibrer}
   saut_generation_gpu: {sym: "φ_gen", desc: "baisse du prix du calcul à une nouvelle génération", classe: S, valeur: null, bornes: [0.30, 0.40], statut: a_calibrer}
-  generations_gpu:     {desc: "périodes d'arrivée d'une nouvelle génération de GPU (annoncées dans le scénario)", classe: S, valeur: [], statut: indicatif, note: "les événements console arrivent avec l'incrément E10"}
+  generations_gpu:     {desc: "périodes d'arrivée d'une nouvelle génération de GPU (annoncées dans le scénario)", classe: S, valeur: [], statut: indicatif, note: "la console peut en ajouter (EV-GPU)"}
   alternatives_gratuites: {sym: "Φ_t", desc: "trajectoire de qualité des alternatives gratuites", classe: S, valeur: null, statut: a_calibrer}
   reglementation:
     preavis_defaut:    {desc: "t_e − t_a par défaut", classe: S, unite: periodes, valeur: 2, statut: fixe}
@@ -363,10 +363,18 @@ m10:
     perimetre_defaut:  {classe: S, valeur: {dialoq: [pme, grands_comptes], codeq: [equipes_entreprise]}, statut: fixe}
     taux_amende:       {desc: "amende en fraction du CA du périmètre (sanction b)", classe: S, valeur: null, bornes: [0.05, 0.3], statut: a_calibrer}
   evenements:
-    incident_ideal_max:     {desc: "saut maximal d'idéal (EV-INCIDENT)", unite: "points 1–7", valeur: 0.3, statut: fixe}
-    incident_importance_max: {desc: "hausse maximale d'importance (EV-INCIDENT)", valeur: 0.10, statut: fixe}
-    cout_sans_preavis_max:   {desc: "hausse de coût autorisée sans préavis (EV-COST)", valeur: 0.05, statut: fixe}
+    incident_ideal_max:     {desc: "saut maximal d'idéal (EV-INCIDENT)", classe: E, unite: "points 1–7", valeur: 0.3, statut: fixe}
+    incident_importance_max: {desc: "hausse maximale d'importance (EV-INCIDENT)", classe: E, valeur: 0.10, statut: fixe}
+    cout_sans_preavis_max:   {desc: "hausse de coût autorisée sans préavis (EV-COST)", classe: E, valeur: 0.05, statut: fixe}
+    variation_cout_max:      {desc: "variation maximale d'une catégorie de coûts par événement (EV-COST)", classe: E, valeur: 0.20, statut: indicatif}
+    saut_gratuit_max:        {desc: "saut maximal de Φ par événement (EV-FREE)", classe: E, valeur: 0.15, statut: indicatif}
+    macro_periodes_max:      {desc: "durée maximale d'une prévision conjoncturelle (EV-MACRO)", classe: E, unite: periodes, valeur: 3, statut: fixe}
+    controle_prix_duree_max: {desc: "durée maximale d'un contrôle des prix (EV-PRIX)", classe: E, unite: periodes, valeur: 3, statut: indicatif}
+    acceleration_codeq_max:  {desc: "hausse maximale de l'éveil spontané de Codeq (EV-CODEQ)", classe: E, valeur: 1.0, statut: indicatif}
     evenements_aleatoires:   {desc: "chocs surprise", classe: C, valeur: false, statut: fixe, note: "mode V2"}
+  evenements_programmes: {desc: "événements du scénario : {code, periode_annonce, periode_effet, paramètres} (§4.6)", classe: S, valeur: [], statut: indicatif}
+  tendances_ideaux:    {sym: "v_{s,k}", desc: "dérive annuelle des idéaux, par segment et attribut (|v| ≤ derive_ideaux_max)", classe: S, unite: "points 1–7 / an", valeur: null, statut: a_calibrer}
+  tendances_importances: {desc: "variation annuelle des importances moyennes, par segment et attribut (renormalisées)", classe: S, valeur: null, statut: a_calibrer}
 
 # -----------------------------------------------------------------------------
 # M11 — Coach, rapports et décomposition causale
@@ -401,17 +409,17 @@ m12:
   archetypes:
     defenseur:   {prix_relatif: [0.95, 1.05], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.5, entree_codeq: {part_valeur_min: 0.20, tour_max: 5},
                   part_digital: 0.20, effectifs: {grands_comptes: 1.2, integrateurs: 1.0}, croissance_part: 0.0}
-    prospecteur: {prix_relatif: [1.10, 1.20], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_lancement_vise: [2, 3]},
+    prospecteur: {prix_relatif: [1.10, 1.20], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_lancement_vise: [2, 3], tour_min: 1, financement_immediat: true, part_budget_max: 0.6},
                   part_digital: 0.25, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.05, anticipation_derive: 2}
-    suiveur:     {prix_relatif: [0.90, 1.00], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {taille_min: null, concurrent_rentable: true}, note: "prix ≈ marque imitée −5 %",
+    suiveur:     {prix_relatif: [0.90, 1.00], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {taille_min: 30000, concurrent_rentable: true}, note: "prix ≈ marque imitée −5 %",
                   part_digital: 0.20, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.05, rabais_imitation: 0.05}
-    volume:      {prix_relatif: [0.80, 0.90], part_budget_marketing: 0.7, marge_capacite: 0.15, part_charge_base_parc: 0.7,
+    volume:      {prix_relatif: [0.80, 0.90], part_budget_marketing: 0.7, marge_capacite: 0.15, part_charge_base_parc: 0.7, entree_codeq: {taille_min: 60000},
                   part_digital: 0.35, effectifs: {grands_comptes: 0.8, integrateurs: 0.8}, croissance_part: 0.10,
                   cibles: {dialoq: [grand_public, etudiants], codeq: [startups]}, attrait_cibles: 2.5}
-    specialiste: {prix_relatif: [1.15, 1.30], part_budget_marketing: 0.6, marge_capacite: 0.05, part_charge_base_parc: 0.3,
+    specialiste: {prix_relatif: [1.15, 1.30], part_budget_marketing: 0.6, marge_capacite: 0.05, part_charge_base_parc: 0.3, entree_codeq: {tour_min: 3},
                   part_digital: 0.15, effectifs: {grands_comptes: 1.3, integrateurs: 1.3}, croissance_part: 0.0,
                   cibles: {dialoq: [pme, grands_comptes], codeq: [equipes_entreprise]}, attrait_cibles: 2.5}
-    reactif:     {niveaux_autorises: [facile], prix_relatif: [0.90, 1.10], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3,
+    reactif:     {niveaux_autorises: [facile], prix_relatif: [0.90, 1.10], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_min: 4, probabilite: 0.25},
                   part_digital: 0.20, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.0, probabilite_projet: 0.25}
   archetypes_meta:     {classe: E, statut: indicatif}
   seuil_menace_prix:   {desc: "baisse de prix concurrente qui déclenche une menace", classe: E, valeur: 0.10, statut: indicatif}
@@ -420,6 +428,15 @@ m12:
   seuil_achat_parc:    {desc: "utilisation projetée du parc déclenchant un achat (2 périodes)", classe: E, valeur: 0.90, statut: indicatif}
   pas_prix_facile:     {desc: "variation maximale de prix du bot Facile", classe: E, valeur: 0.10, statut: indicatif}
   grille_prix_expert:  {desc: "points de la grille de meilleure réponse", classe: T, valeur: 13, statut: indicatif}
+  # entree_codeq (journal D28) : tour_min = premier tour où le projet peut être décidé ; tour_max = lancement au plus tard
+  # (projet décidé 3 tours avant : étude E5, projet, financement) ; part_valeur_min = part de Codeq dans la valeur des
+  # deux marchés ; taille_min = sièges vendus sur Codeq ; concurrent_rentable = une marque concurrente vend sur Codeq
+  # et son entreprise a une contribution nette positive ; financement_immediat = projet financé dès sa création.
+  part_budget_rd_max:  {desc: "part du budget de la période consacrée au financement d'un projet (le reste à la période suivante)", classe: E, valeur: 0.45, statut: indicatif}
+  budget_conformite:   {desc: "financement immédiat d'un projet de mise en conformité réglementaire, par marché (€, indexé)", classe: E, unite: "€", valeur: {dialoq: 1000000, codeq: 6000000}, statut: indicatif,
+                        note: "le préavis réglementaire (2 tours) ne laisse pas le temps d'attendre une estimation"}
+  budget_entree_codeq: {desc: "coût de référence d'une entrée sur Codeq : financement immédiat (archétypes pressés) ; une entrée n'est engagée que si trois périodes de plafond R&D le couvrent (€, indexé)", classe: E, unite: "€", valeur: 9000000, statut: indicatif}
+  part_lancement:      {desc: "part de la demande potentielle (E14) du segment cible visée au lancement, divisée par le nombre de marques présentes plus une", classe: E, valeur: 0.5, statut: indicatif}
   seuil_ecart_rd:      {sym: "δ_RD", desc: "écart de position déclenchant un projet R&D (points de l'échelle 1–7, distance pondérée)", classe: E, valeur: 0.6, statut: a_calibrer}
   medias_defaut:       {desc: "répartition média par défaut (sans reporting médias)", classe: E, statut: indicatif,
                         valeur: {b2c: {traditionnels: 0.3, digital_payant: 0.4, contenus: 0.2, rp_influence: 0.1},

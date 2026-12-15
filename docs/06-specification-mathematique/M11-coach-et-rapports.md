@@ -1,6 +1,6 @@
 # M11 — Coach, rapports et décomposition causale
 
-> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E8 en §10 (journal D26).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture des incréments E8 en §10 (journal D26) et E10 en §11 (journal D28, à valider).
 > Décisions amont : journal B11 (coach et outil de plan marketing repris de Markstrat), Q18 (pas de rôles, journal de décisions), Q23 (coach masquable) ; objectifs pédagogiques, principe 4 (« causalité lisible ») ; GDD §8.
 > Équivalent Markstrat : actualités du marché (newsletter), rapport d'entreprise, retours automatiques du coach, outil de plan marketing (prévisions saisies par l'équipe et comparées au réalisé). **Ajouts propres au projet** :
 > - une **décomposition causale** des variations par rejeu contrefactuel du moteur ;
@@ -367,10 +367,17 @@ Choix d'implémentation qui complètent la fiche (journal D26).
 
 **Coach.** Règles mises en œuvre : CO-RUPT, CO-SURCAP, CO-BUDGET, CO-PRIX, CO-GPU, CO-PERTE, CO-AVEUGLE, CO-PROMESSE, CO-NOTO, CO-CODEQ, CO-PREV.
 - CO-PROMESSE ne s'appuie que sur la régression de la perception sur le logarithme de la valeur physique, tirée de l'étude E5 de l'équipe.
-- CO-REG est reportée à l'incrément E10 (conformité réglementaire).
+- CO-REG : voir §11 (incrément E10).
 - La clé de profil `emba` devient `executive_mba` ; un profil inconnu est refusé.
 
 **Reporté.** Tableau de bord (§4.6), outil de plan marketing (§4.7) et dossier de débriefing.
+
+
+## 11. Précisions de lecture (incrément E10)
+
+Journal D28, à valider. Les actualités publient, dans la rubrique environnement, les **événements annoncés** jusqu'à la période (en vigueur ou à venir), la **croissance du PIB prévue** pour la période suivante et, pour chaque réglementation, les **marques non conformes**. La règle **CO-REG** est mise en œuvre : pour une réglementation annoncée qui n'est pas encore en vigueur et une marque de l'équipe sous le seuil, « La réglementation entre en vigueur au tour N (attribut ≥ seuil sur le marché). La marque X n'est pas conforme. Un projet R&D peut-il aboutir à temps ? » ; gravité « alerte » à un tour de l'échéance, « attention » avant ; enjeu : les ventes en valeur de la marque.
+
+Correctif du rejeu : une coupe budgétaire touche le média avant la recherche publicitaire, si bien que la part de recherche **appliquée** peut dépasser le plafond du formulaire. Un rejeu contrefactuel accepte alors cette part (jusqu'à 1), pour que les décisions réelles redonnent la période à l'identique ; la reconduction, elle, la ramène au plafond.
 
 ## Références
 

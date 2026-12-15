@@ -427,6 +427,19 @@ def chiffre_affaires_par_marque(finance: Any) -> dict[str, int]:
     return {b: int(c["chiffre_affaires"]) for cr in finance.comptes.values() for b, c in cr.par_marque.items()}
 
 
+def statut_conformite(marques: Iterable[Marque], evenements: Sequence[Mapping[str, Any]]) -> dict[str, tuple[str, ...]]:
+    """§4.7 : pour chaque réglementation annoncée (M10), marques actives de son marché sous le seuil."""
+    sortie = {}
+    for e in evenements:
+        if e["code"] != "EV-REG":
+            continue
+        sortie[e["id"]] = tuple(sorted(
+            m.id for m in marques
+            if m.statut == "active" and m.marche == e["marche"] and float(m.attributs[e["attribut"]]) < float(e["seuil"])
+        ))
+    return sortie
+
+
 def executer_portefeuille(ctx: Contexte) -> Sortie:
     env = ctx.courant("env")
     formulaires = {f: d.formulaires for f, d in ctx.decisions.items()}
@@ -434,6 +447,7 @@ def executer_portefeuille(ctx: Contexte) -> Sortie:
         ctx.registre, ctx.graines, ctx.periode, ctx.precedent.sous_etat("portefeuille"), formulaires, env.ipc,
         chiffre_affaires_par_marque(ctx.precedent.sous_etat("finance")),
     )
+    etat = dataclasses.replace(etat, non_conformes=figer(statut_conformite(etat.marques, env.evenements)))
     return Sortie(sous_etats={"portefeuille": etat})
 
 

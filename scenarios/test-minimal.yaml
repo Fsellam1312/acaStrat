@@ -1,11 +1,11 @@
-# Scénario de test (incréments E1 à E8).
-# 4 entreprises, 2 marques Dialoq chacune, positions différenciées.
+# Scénario de test (incréments E1 à E10).
+# 4 entreprises, 2 marques Dialoq chacune, positions différenciées ; Codeq ouvert sans marque (E10).
 # Les montants sont des ordres de grandeur réalistes, pas des valeurs calibrées.
 
 scenario:
   identifiant: test-minimal
   version: "1"
-  description: "Scénario de test du moteur : 4 entreprises × 2 marques Dialoq, marché Dialoq complet."
+  description: "Scénario de test du moteur : 4 entreprises × 2 marques Dialoq, marché Dialoq complet, Codeq émergent sans marque."
   version_registre: "0.1"
 
 surcharges:
@@ -27,11 +27,16 @@ surcharges:
   # --- Segments Dialoq (E2) ------------------------------------------------------------
   # Population : acheteurs plausibles d'un siège-année (marché adressable), et non population totale :
   # la pénétration de référence (≈ 50 %) laisse l'élasticité de la catégorie sous celle des marques.
-  m05.population_initiale: {grand_public: 2400000, etudiants: 800000, independants: 600000, pme: 600000, grands_comptes: 1000000}
-  m05.penetration_reference: {grand_public: 0.50, etudiants: 0.50, independants: 0.55, pme: 0.50, grands_comptes: 0.55}
-  m05.tendance: {grand_public: 0.03, etudiants: 0.04, independants: 0.06, pme: 0.08, grands_comptes: 0.10}
-  m05.elasticite_conjoncture: {grand_public: 0.2, etudiants: 0.3, independants: 0.8, pme: 1.5, grands_comptes: 1.2}
-  m05.kappa_gratuit: {grand_public: 1.0, etudiants: 1.0, independants: 0.5, pme: 0.2, grands_comptes: 0.05}
+  m05.population_initiale: {grand_public: 2400000, etudiants: 800000, independants: 600000, pme: 600000, grands_comptes: 1000000,
+                           pionniers: 300000, startups: 600000, equipes_entreprise: 1200000}
+  m05.penetration_reference: {grand_public: 0.50, etudiants: 0.50, independants: 0.55, pme: 0.50, grands_comptes: 0.55,
+                             pionniers: 0.70, startups: 0.60, equipes_entreprise: 0.55}   # Codeq : offre de référence idéale (D28)
+  m05.tendance: {grand_public: 0.03, etudiants: 0.04, independants: 0.06, pme: 0.08, grands_comptes: 0.10,
+                 pionniers: 0.06, startups: 0.05, equipes_entreprise: 0.03}
+  m05.elasticite_conjoncture: {grand_public: 0.2, etudiants: 0.3, independants: 0.8, pme: 1.5, grands_comptes: 1.2,
+                              pionniers: 0.5, startups: 1.0, equipes_entreprise: 1.2}
+  m05.kappa_gratuit: {grand_public: 1.0, etudiants: 1.0, independants: 0.5, pme: 0.2, grands_comptes: 0.05,
+                      pionniers: 0.6, startups: 0.4, equipes_entreprise: 0.05}
   m05.zeta_recession: 0.5
   m10.alternatives_gratuites: [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35]
   m10.pression_prix: 0.0
@@ -42,29 +47,54 @@ surcharges:
     independants:   {raisonnement: 5.0, ton: 4.5, prudence: 3.5, memoire: 4.5, securite: 4.0}
     pme:            {raisonnement: 4.5, ton: 3.5, prudence: 5.0, memoire: 4.0, securite: 5.5}
     grands_comptes: {raisonnement: 5.5, ton: 3.0, prudence: 5.5, memoire: 5.0, securite: 6.5}
+    #                   autonomie  precision  integrations  vitesse  conformite
+    pionniers:          {autonomie: 6.5, precision: 5.0, integrations: 3.5, vitesse: 5.0, conformite: 2.5}
+    startups:           {autonomie: 4.5, precision: 5.0, integrations: 4.5, vitesse: 6.0, conformite: 3.5}
+    equipes_entreprise: {autonomie: 3.5, precision: 5.5, integrations: 6.0, vitesse: 4.0, conformite: 6.0}
   m10.importances_initiales:
     grand_public:   {raisonnement: 0.6, ton: 1.0, prudence: 0.6, memoire: 0.4, securite: 0.4}
     etudiants:      {raisonnement: 1.0, ton: 0.4, prudence: 0.3, memoire: 0.8, securite: 0.3}
     independants:   {raisonnement: 0.9, ton: 0.6, prudence: 0.4, memoire: 0.8, securite: 0.5}
     pme:            {raisonnement: 0.6, ton: 0.3, prudence: 0.8, memoire: 0.5, securite: 1.0}
     grands_comptes: {raisonnement: 0.9, ton: 0.2, prudence: 0.9, memoire: 0.7, securite: 1.3}
-  m10.prix_ideal_initial: {grand_public: 160, etudiants: 130, independants: 280, pme: 330, grands_comptes: 450}
+    pionniers:          {autonomie: 1.3, precision: 0.8, integrations: 0.3, vitesse: 0.6, conformite: 0.2}
+    startups:           {autonomie: 0.6, precision: 0.8, integrations: 0.6, vitesse: 1.2, conformite: 0.3}
+    equipes_entreprise: {autonomie: 0.4, precision: 0.8, integrations: 1.0, vitesse: 0.4, conformite: 1.3}
+  m10.prix_ideal_initial: {grand_public: 160, etudiants: 130, independants: 280, pme: 330, grands_comptes: 450,
+                           pionniers: 300, startups: 220, equipes_entreprise: 480}
+  # Dérive des besoins (E10) : la profondeur de raisonnement attendue monte chez les Étudiants et les Indépendants,
+  # la sécurité chez les PME ; sur Codeq, l'autonomie attendue monte et les équipes exigent plus d'intégrations.
+  m10.tendances_ideaux:
+    etudiants:          {raisonnement: 0.3}
+    independants:       {raisonnement: 0.2, memoire: 0.2}
+    pme:                {securite: 0.2}
+    startups:           {autonomie: 0.3}
+    equipes_entreprise: {integrations: 0.2, conformite: 0.1}
+  m10.tendances_importances:
+    pme:                {securite: 0.05}
   m01.preferences_canaux:
     grand_public:   {direct: 0.5, app: 0.5, grands_comptes: 0.0, integrateurs: 0.0}
     etudiants:      {direct: 0.4, app: 0.6, grands_comptes: 0.0, integrateurs: 0.0}
     independants:   {direct: 0.8, app: 0.2, grands_comptes: 0.0, integrateurs: 0.0}
     pme:            {direct: 0.4, app: 0.1, grands_comptes: 0.0, integrateurs: 0.5}
     grands_comptes: {direct: 0.1, app: 0.0, grands_comptes: 0.6, integrateurs: 0.3}
+    pionniers:          {direct: 0.7, app: 0.3, grands_comptes: 0.0, integrateurs: 0.0}
+    startups:           {direct: 0.6, app: 0.2, grands_comptes: 0.0, integrateurs: 0.2}
+    equipes_entreprise: {direct: 0.1, app: 0.0, grands_comptes: 0.5, integrateurs: 0.4}
   m01.sigma_ideal: 0.7
   m01.tau_importances: 0.4
-  m01.omega_prix: {grand_public: 5.5, etudiants: 6.0, independants: 5.0, pme: 4.5, grands_comptes: 3.0}
-  m01.signal_qualite_prix: {grand_public: 0.0, etudiants: 0.0, independants: 0.5, pme: 0.0, grands_comptes: 0.5}
+  m01.omega_prix: {grand_public: 5.5, etudiants: 6.0, independants: 5.0, pme: 4.5, grands_comptes: 3.0,
+                  pionniers: 3.0, startups: 5.0, equipes_entreprise: 3.5}
+  m01.signal_qualite_prix: {grand_public: 0.0, etudiants: 0.0, independants: 0.5, pme: 0.0, grands_comptes: 0.5,
+                           pionniers: 0.5, startups: 0.0, equipes_entreprise: 0.5}
   m01.prix_reserve_mediane: 1.6
   m01.sigma_prix_reserve: 0.3
-  m01.mu_echelle: {grand_public: 1.0, etudiants: 1.2, independants: 1.5, pme: 1.5, grands_comptes: 2.0}
+  m01.mu_echelle: {grand_public: 1.0, etudiants: 1.2, independants: 1.5, pme: 1.5, grands_comptes: 2.0,
+                  pionniers: 1.5, startups: 1.5, equipes_entreprise: 2.0}
   m01.gamma_inertie: 1.0
   m01.gamma_non_achat: 1.0
-  m01.theta_commonality: {grand_public: 0.5, etudiants: 0.42, independants: 0.33, pme: 0.33, grands_comptes: 0.25}   # μ·θ = 0,5
+  m01.theta_commonality: {grand_public: 0.5, etudiants: 0.42, independants: 0.33, pme: 0.33, grands_comptes: 0.25,
+                         pionniers: 0.33, startups: 0.33, equipes_entreprise: 0.25}   # μ·θ = 0,5
   m01.psi_similarite: 1.0
   m01.h_similarite: 1.0
 
@@ -92,15 +122,26 @@ surcharges:
     independants: {traditionnels: 0.5, evenements: 0.8, digital_payant: 1.0, contenus: 1.2, rp_influence: 0.6}
     pme:          {traditionnels: 0.5, evenements: 1.2, digital_payant: 0.8, contenus: 1.0, rp_influence: 0.5}
     grands_comptes: {traditionnels: 0.6, evenements: 1.4, digital_payant: 0.4, contenus: 0.6, rp_influence: 1.2}
+    pionniers:      {traditionnels: 0.2, evenements: 0.8, digital_payant: 0.8, contenus: 1.5, rp_influence: 1.2}
+    startups:       {traditionnels: 0.3, evenements: 1.0, digital_payant: 1.2, contenus: 1.2, rp_influence: 0.8}
+    equipes_entreprise: {traditionnels: 0.5, evenements: 1.3, digital_payant: 0.5, contenus: 0.8, rp_influence: 1.0}
   m03.cpe_initial: {traditionnels: 12, evenements: 25, digital_payant: 8, contenus: 15, rp_influence: 20}
   m03.depense_digitale_ref: {dialoq: 9000000, codeq: 2000000}
-  m03.oubli: {grand_public: 0.35, etudiants: 0.4, independants: 0.3, pme: 0.3, grands_comptes: 0.25}
+  m03.oubli: {grand_public: 0.35, etudiants: 0.4, independants: 0.3, pme: 0.3, grands_comptes: 0.25,
+             pionniers: 0.25, startups: 0.3, equipes_entreprise: 0.25}
   m03.rho_sensibilite: 0.016
   m03.encombrement: {xi: 1.0, g_ref: 100.0}
   m03.act_ref: 40.0
   m03.initiatives.education: 300000
   m03.initiatives.grand_evenement: 2000000
   m05.pub_primaire_e50: {dialoq: 4.0, codeq: 2.0}
+  m05.pub_primaire_max: {dialoq: 0.02, codeq: 0.05}
+
+  # --- Codeq : diffusion et réglementation (E10) -------------------------------------------------
+  # Pionniers plus innovateurs ; le bouche-à-oreille vient de l'usage réel (sièges achetés / population).
+  m05.bass_innovation: {pionniers: 0.05, startups: 0.03, equipes_entreprise: 0.02}
+  m05.bass_imitation: 3.0      # pic de croissance de la catégorie au tour 6 pour des lancements aux tours 2 et 3
+  m10.reglementation.taux_amende: 0.10
 
   # --- Distribution (E4) -------------------------------------------------------------------
   # Couverture : attrition plus forte que les valeurs indicatives du registre, pour que les ventes répondent
@@ -145,6 +186,8 @@ justifications:
   m03.oubli: "Scénario de test : oubli annuel dans la plage du registre, plus rapide chez les segments peu impliqués (Grand public, Étudiants)."
   m09.desirabilite_sociale: "Scénario de test : surdéclaration d'un point sur 10 de l'importance de la sécurité, dans la plage du registre (biais de désirabilité sociale, Fisher 1993)."
   m05.elasticite_conjoncture: "Scénario de test : élasticités dans la plage du registre, plus fortes pour les segments entreprises."
+  m05.bass_innovation: "Scénario de test : p dans la plage publiée (Sultan, Farley & Lehmann 1990), plus élevé chez les Pionniers (Rogers 2003)."
+  m05.pub_primaire_max: "Scénario de test : effet de demande primaire plus fort sur la catégorie nouvelle (Hanssens, Parsons & Schultz 2001)."
 
 entreprises:
   - {id: F1, nom: "Entreprise 1", parc_initial: [{capacite: 30000000, periode_achat: 0}]}

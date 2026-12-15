@@ -29,15 +29,19 @@ from ..erreurs import ErreurPipeline
 from ..etat import DecisionsAppliquees, figer
 from ..graines import Graines
 from ..monnaie import multiplier
+from ..population import tirer_population
 from ..registre import Registre
 from . import m09_statistiques as st
 from .communs import attributs_du_marche, par_segment, segments_du_marche
 from .m01_choix import (
+    Offre,
+    archetypes,
     canaux,
     donnees_depuis_etat,
     ecart_attributs,
     ecart_prix,
     fidelite_remappee,
+    parametres_segment,
     preparer_segment,
     probabilites,
     remises,
@@ -270,6 +274,35 @@ def _construire_terrain(h: Historique, periode: int, marche: str) -> Terrain | N
     service = np.where(demande > 0, ventes.sum(axis=(1, 2)) / np.where(demande > 0, demande, 1.0), 1.0)
     return Terrain(marche, periode, marques, tuple(attributs_du_marche(h.registre, marche)), noms_canaux,
                    tuple(segments), np.minimum(service, 1.0), ventes)
+
+
+def terrain_des_besoins(h: Historique, periode: int, marche: str) -> Terrain | None:
+    """Terrain d'un marché **sans marque** (Codeq avant les lancements) : seuls les besoins des segments
+    (idéaux, importances) sont observables, ce qui suffit à l'étude E5 (journal D28). Aucune perception,
+    aucune intention : il n'y a rien à percevoir ni à acheter."""
+    if h.cache is not None and ("besoins", periode, marche) in h.cache:
+        return h.cache[("besoins", periode, marche)]
+    reg = h.registre
+    etat = h.etats[periode]
+    env, demande = etat.sous_etat("env"), etat.sous_etat("demande")
+    attributs = tuple(attributs_du_marche(reg, marche))
+    nk, nc = len(attributs), len(canaux(reg))
+    segments = []
+    for s in segments_du_marche(reg, marche):
+        population = float(demande.population.get(s, 0.0))
+        if population <= 0.0:
+            continue
+        p = parametres_segment(reg, env, marche, s, 0.0, {"activation": False})
+        pop = tirer_population(h.graines, marche, s, int(reg.valeur("m01.n_archetypes")), nk)
+        vide = Offre(marques=(), perceptions=np.zeros((0, nk)), prix_effectif=np.zeros(0), notoriete=np.zeros(0),
+                     couverture=np.zeros((0, nc)), activation=np.zeros(0), inertie=np.zeros(0))
+        segments.append(SegmentTerrain(s, population, 0.0, archetypes(pop, p), p, vide, np.zeros(0), np.zeros(0),
+                                       np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0)))
+    terrain = Terrain(marche, periode, (), attributs, tuple(canaux(reg)), tuple(segments), np.zeros(0),
+                      np.zeros((0, len(segments), nc))) if segments else None
+    if h.cache is not None:
+        h.cache[("besoins", periode, marche)] = terrain
+    return terrain
 
 
 def tirer_repondants(rng: np.random.Generator, n: int, poids: Sequence[float]) -> np.ndarray:
@@ -534,7 +567,7 @@ def _e5(h: Historique, t: Terrain, rng: np.random.Generator, n: int, renforce: b
         if p == t.periode:
             lignes = ideaux
         else:
-            tp = construire_terrain(h, p, t.marche)
+            tp = construire_terrain(h, p, t.marche) or terrain_des_besoins(h, p, t.marche)
             if tp is None:
                 continue
             rng_p = h.graines.generateur(p, flux("E5", t.marche, renforce))
@@ -1034,6 +1067,8 @@ def _etude(h: Historique, type_etude: str, marche: str, periode: int, renforce: 
     if type_etude == "E14":
         return {**entete, "sans_objet": False, "tableaux": _e14(h, periode, marche, rng)}
     terrain = construire_terrain(h, periode, marche)
+    if terrain is None and type_etude == "E5":
+        terrain = terrain_des_besoins(h, periode, marche)
     if terrain is None:
         return {**entete, "sans_objet": True, "tableaux": {}}
     n = taille_echantillon(reg, type_etude, renforce) if type_etude in reg.valeur("m09.echantillons") else None

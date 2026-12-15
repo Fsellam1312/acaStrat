@@ -13,6 +13,8 @@ from acastrat.engine.graines import Graines
 from acastrat.engine.modules import m01_choix as m1
 from acastrat.engine.population import tirer_population
 
+DIALOQ = ("grand_public", "etudiants", "independants", "pme", "grands_comptes")
+
 GRAINE = 3
 
 
@@ -135,6 +137,8 @@ def test_population_reproductible():
 def test_ancrage_de_la_penetration(etat0, registre):
     d, m = etat0.sous_etat("demande"), etat0.sous_etat("marche")
     for s, cible in registre.valeur("m05.penetration_reference").items():
+        if s not in DIALOQ:
+            continue  # Codeq n'a pas d'offre en période 0 : ancrage sur une offre de référence (test_m10_m05_codeq)
         achats = sum(sum(m.ventes[b][s].values()) for b in m.ventes)
         assert achats / d.potentiel[s] == pytest.approx(cible, abs=1e-3)
 
@@ -147,7 +151,7 @@ def _demande_par_marque(donnees, etat0, prix=None):
     fid = etat0.sous_etat("marche").fidelite
     total = np.zeros(len(donnees.marques_par_marche["dialoq"]))
     par_segment = {}
-    for s in d.potentiel:
+    for s in DIALOQ:
         a, offre, p = m1.preparer_segment(d, "dialoq", s, d.v0[s])
         h = m1.fidelite_remappee(fid[s], offre.marques, a.ideaux.shape[0])
         x = parts(a, offre, p, h) * d.potentiel[s]

@@ -20,6 +20,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E7** (finance et indice) : compte de résultat par marque, par marché et pour la division, au centime, dérivé du grand livre ; prêts accordés par l'enseignant (échéancier, intérêts, remboursement sur le budget) ; indice de performance publié à chaque période (contribution, part en valeur, croissance, renouvellement) et règle de fin de partie ; classeur Excel des rapports.
 - **E8** (études, rapports et coach) : les 14 études de marché, estimées sur des échantillons de la population simulée (intervalles de Wilson, panel, funnel, échelles sémantiques, carte perceptuelle MDS, analyse conjointe, attribution, expérimentations par rejeu contrefactuel, prévision) ; vues d'équipe filtrées par visibilité ; actualités et rapport d'entreprise ; décomposition causale des variations (valeur de Shapley sur rejeux contrefactuels) et analyse des écarts ; journal de prévisions noté ; coach à règles. Sorties par équipe dans `equipes/<entreprise>/`. Tests de non-fuite et de validité statistique.
 - **E9** (bots concurrents) : entreprises virtuelles qui décident à partir de la seule vue d'une équipe et des règles publiées (croyances tirées des études achetées, diagnostic des menaces, cinq archétypes stratégiques et un Réactif, tactique par levier, lissage, conformité budgétaire, journal de prévisions et raisonnement en console) ; trois niveaux (Facile, Normal, Expert) ; bots de test Reconduction et Aléatoire ; mode tournoi parallèle (100 parties de 8 périodes en moins d'une minute sur 4 cœurs). Tests de non-triche, de validité, de budget, de déterminisme et de réaction.
+- **E10** (Codeq et événements) : marché émergent Codeq, sans marque au départ, avec diffusion en S (innovation, imitation par l'usage, ordre d'adoption Pionniers, Startups, Équipes d'entreprise) ; dérive des besoins (tendances, influence des acteurs, incidents) ; catalogue d'événements annoncés par le scénario ou la console (réglementation avec exclusion ou amende, génération de GPU, alternatives gratuites, conjoncture, incident, hausse de coûts, contrôle des prix, accélérateur Codeq), contrôlés (préavis, bornes) et publiés ; étude des besoins avant lancement ; coach CO-REG ; bots qui entrent sur Codeq selon leur archétype et se mettent en conformité. Vérifié : courbe de diffusion en S, entrée tardive possible mais plus coûteuse.
 
 ## Démarrage rapide
 
@@ -34,6 +35,8 @@ uv run acastrat rejouer --manifeste sorties/essai
 # entreprises virtuelles : --bots F2=volume:normal,F3=defenseur:expert,F4=aleatoire (raisonnement dans console/bots/)
 uv run acastrat tournoi --scenario scenarios/test-minimal.yaml --parties 100 --periodes 8 --sortie sorties/tournoi
 # --composition rotation|niveaux|fixe ; sorties/tournoi/tournoi.md
+# événements de l'enseignant : <dossier>/periode-<t>/console.yaml, par exemple
+#   - {type: evenement, code: EV-REG, marche: dialoq, attribut: securite, seuil: 6, periode_effet: 4}
 ```
 
 Voir `CONTRIBUTING.md` pour les règles de développement.

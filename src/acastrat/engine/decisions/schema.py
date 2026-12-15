@@ -85,10 +85,14 @@ def _objectifs(brut: Any, marche: Mapping[str, Any], max_dims: int, chemin: str)
     return sortie
 
 
-def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping[str, str], registre: Registre) -> dict[str, Any]:
+def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping[str, str], registre: Registre,
+               rejeu: bool = False) -> dict[str, Any]:
     """Normalise le jeu de décisions de `entreprise`.
 
     `marques` : identifiant -> marché, pour les marques actives de l'entreprise.
+    `rejeu` : jeu resoumis par un rejeu contrefactuel. Les décisions appliquées peuvent porter une
+    part de recherche supérieure au plafond (la coupe budgétaire touche le média avant la recherche,
+    M08 §4) : le plafond est alors relâché à 1 pour qu'elles redonnent la période à l'identique.
     """
     brut = brut or {}
     _cles(brut, set(FORMULAIRES) | {"entreprise", "periode"}, "decisions")
@@ -96,7 +100,7 @@ def normaliser(brut: Mapping[str, Any] | None, entreprise: str, marques: Mapping
         raise ErreurDecision("decisions.entreprise", f"ce jeu de décisions n'appartient pas à {entreprise}")
     monde = registre.monde
     categories_media = list(monde["categories_media"])
-    part_recherche_max = registre.valeur("m03.part_recherche_max")
+    part_recherche_max = 1.0 if rejeu else registre.valeur("m03.part_recherche_max")
     max_dims = registre.valeur("partie.max_dimensions_objectif_perceptuel")
 
     # -- mix ---------------------------------------------------------------------
@@ -281,10 +285,14 @@ def lire_rd(brut: Any, registre: Registre) -> list[dict[str, Any]]:
     return rd
 
 
-def reconduction(precedent: Mapping[str, Any], projets_en_cours: set[str] | None = None) -> dict[str, Any]:
+def reconduction(precedent: Mapping[str, Any], projets_en_cours: set[str] | None = None,
+                 part_recherche_max: float | None = None) -> dict[str, Any]:
     """Jeu de décisions par défaut (`08` §4.1) : reconduction de la période précédente, sans opération
     de portefeuille, nouveau projet, étude ni achat de parc. Les projets encore en cours (`projets_en_cours`)
-    gardent le budget de la période précédente ; un projet créé à la période précédente est poursuivi."""
+    gardent le budget de la période précédente ; un projet créé à la période précédente est poursuivi.
+
+    Après une coupe, le formulaire retenu peut porter une part de recherche publicitaire au-delà du maximum
+    (les médias sont coupés avant la recherche) : la reconduction garde le budget et ramène la part au maximum."""
     import copy
 
     d = copy.deepcopy(_degeler(precedent))
@@ -296,6 +304,11 @@ def reconduction(precedent: Mapping[str, Any], projets_en_cours: set[str] | None
         for p in d.get("rd", [])
         if not p.get("abandon") and (projets_en_cours is None or p["projet"] in projets_en_cours)
     ]
+    if part_recherche_max is not None:
+        for mix in d.get("mix", {}).values():
+            pub = mix.get("pub")
+            if pub and pub.get("part_recherche", 0.0) > part_recherche_max:
+                pub["part_recherche"] = part_recherche_max
     if "capacite" in d:  # un achat de parc n'est jamais reconduit
         d["capacite"] = dict(d["capacite"], achat_parc_uc=0.0)
     return d

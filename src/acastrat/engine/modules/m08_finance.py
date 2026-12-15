@@ -33,6 +33,7 @@ from ..monnaie import en_centimes, en_euros, multiplier, repartir
 from ..registre import Registre
 from . import m06_rd as m06
 from . import m07_capacite as m07
+from . import m10_environnement as m10
 from .contexte import Contexte, Sortie
 from .m04_distribution import CANAUX_ETP, cout_mouvements, totaux_par_entreprise
 from .m10_environnement import prix_calcul
@@ -153,11 +154,14 @@ def calculer_engagements(
     registre: Registre,
     ipc: float,
     effectifs_avant: Mapping[str, int],
+    ipc_commerciaux: float | None = None,
 ) -> list[LigneEngagement]:
     """Lignes de dépenses couvertes par le budget, en centimes, dans un ordre déterministe.
 
     `effectifs_avant` : ETP de l'entreprise par canal à la fin de la période précédente.
+    `ipc_commerciaux` : indice des coûts salariaux de la force commerciale (IPC × hausses EV-COST).
     """
+    ipc_fc = ipc if ipc_commerciaux is None else ipc_commerciaux
     lignes: list[LigneEngagement] = []
     cout_etp = registre.valeur("m04.cout_etp")
     for marque, mix in sorted(formulaires["mix"].items()):
@@ -167,13 +171,13 @@ def calculer_engagements(
         lignes.append(LigneEngagement("recherche_pub", marque, marque, recherche, 0))
     apres = {canal: 0 for canal in CANAUX_ETP}
     for marque, fc in sorted(formulaires["force_commerciale"].items()):
-        cout = sum(fc[cle] * _cout_indexe(cout_etp[canal], ipc) for canal, cle in CANAUX_ETP.items())
+        cout = sum(fc[cle] * _cout_indexe(cout_etp[canal], ipc_fc) for canal, cle in CANAUX_ETP.items())
         for canal, cle in CANAUX_ETP.items():
             apres[canal] += fc[cle]
         lignes.append(LigneEngagement("force_commerciale", marque, marque, cout, 0))
         lignes.append(LigneEngagement("budget_app", marque, marque, en_centimes(fc["budget_app"]), 0))
         lignes.append(LigneEngagement("budget_direct", marque, marque, en_centimes(fc["budget_direct"]), 0))
-    recrutement = cout_mouvements(registre, effectifs_avant, apres, ipc)
+    recrutement = cout_mouvements(registre, effectifs_avant, apres, ipc_fc)
     lignes.append(LigneEngagement("recrutement", "division", None, recrutement, 0))
 
     couts_initiatives = registre.valeur("m03.initiatives.couts")
@@ -288,6 +292,25 @@ def _ecreter_prix(
     return ecretages
 
 
+def _controle_des_prix(formulaires: dict[str, Any], precedent: Mapping[str, Any] | None, marches: Mapping[str, str],
+                       evenements: Sequence[Any], periode: int, exemptees: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """Contrôle des prix annoncé (EV-PRIX, M10 §4.6) : hausse bornée par rapport au prix de la période précédente.
+    Une marque lancée ou modifiée dans la période n'a pas de prix de référence et n'est pas concernée."""
+    ecretages = []
+    if not precedent or not evenements:
+        return ecretages
+    for marque, mix in formulaires["mix"].items():
+        ancien = precedent["mix"].get(marque, {}).get("prix")
+        hausse = m10.hausse_prix_max(evenements, marches.get(marque, ""), periode)
+        if marque in exemptees or ancien is None or hausse is None:
+            continue
+        haut = ancien * (1 + hausse)
+        if mix["prix"] > haut:
+            ecretages.append({"marque": marque, "demande": mix["prix"], "applique": haut, "motif": "controle_prix"})
+            mix["prix"] = haut
+    return ecretages
+
+
 def prix_plancher(registre: Registre, marque: str, prec: Any, cout: float | None = None) -> float | None:
     """Prix conseillé minimal (anti-dumping, M04 §4.5) : pn_{b,c} ≥ coût unitaire estimé (M07 §4.5) dans
     tout canal où la marque est présente (couverture > 0 en t−1). `cout` : coût estimé imposé (marque
@@ -359,11 +382,12 @@ def plafond_investissement(registre: Registre, chiffre_affaires_prec: int, ipc: 
     return max(k_min, multiplier(chiffre_affaires_prec, registre.valeur("m07.plafond_invest_ratio")))
 
 
-def _controler_investissement(registre: Registre, formulaires: Mapping[str, Any], periode: int, ca_prec: int, ipc: float) -> None:
+def _controler_investissement(registre: Registre, formulaires: Mapping[str, Any], periode: int, ca_prec: int, ipc: float,
+                              evenements: Sequence[Any] = ()) -> None:
     achat = formulaires["capacite"]["achat_parc_uc"]
     if achat <= 0:
         return
-    montant = en_centimes(achat * prix_calcul(registre, periode)["parc"])
+    montant = en_centimes(achat * prix_calcul(registre, periode, evenements)["parc"])
     plafond = plafond_investissement(registre, ca_prec, ipc)
     if montant > plafond:
         raise ErreurDecision(
@@ -372,7 +396,8 @@ def _controler_investissement(registre: Registre, formulaires: Mapping[str, Any]
         )
 
 
-def controler(ctx: Contexte) -> Sortie:
+def controler(ctx: Contexte, rejeu: bool = False) -> Sortie:
+    """Étape 0. `rejeu` : rejeu contrefactuel (voir `schema.normaliser`)."""
     registre = ctx.registre
     prec = ctx.precedent
     portefeuille: EtatPortefeuille = prec.sous_etat("portefeuille")
@@ -384,6 +409,8 @@ def controler(ctx: Contexte) -> Sortie:
 
     entreprises = sorted(e.id for e in ctx.scenario.entreprises)
     prets = [*finance.prets, *prets_accordes(ctx.actions_console, ctx.periode, entreprises)]
+    # événements connus pour la période : annoncés jusqu'en t−1, et ceux que la console annonce en t (contrôlés ici)
+    evenements = (*env.evenements, *m10.evenements_annonces(registre, ctx.periode, ctx.actions_console))
     en_cours = {p.id for p in portefeuille.projets if p.statut == m06.EN_COURS}
     noms_marques: set[str] = set()
     noms_projets: set[str] = set()
@@ -393,22 +420,25 @@ def controler(ctx: Contexte) -> Sortie:
         precedent = prec.decisions_appliquees[entreprise].formulaires if entreprise in prec.decisions_appliquees else None
         soumis = (ctx.decisions_soumises or {}).get(entreprise)
         par_defaut = soumis is None
-        brut = reconduction(precedent, en_cours) if par_defaut else soumis
+        brut = reconduction(precedent, en_cours, registre.valeur("m03.part_recherche_max")) if par_defaut else soumis
         # Opérations de portefeuille d'abord : le mix porte sur les marques actives après opérations (M06 §4.6).
         actions = lire_portefeuille((brut or {}).get("portefeuille") or [])
         ops = m06.operations(registre, portefeuille, entreprise, actions, ctx.periode, noms_marques)
-        formulaires = normaliser(brut, entreprise, ops.marques, registre)
+        formulaires = normaliser(brut, entreprise, ops.marques, registre, rejeu=rejeu and not par_defaut)
         m06.controler_rd(registre, portefeuille, entreprise, formulaires["rd"], formulaires["estimations_immediates"], noms_projets)
         noms_marques |= {m06.normaliser_nom(l["nom"]) for l in ops.lancees}
         noms_projets |= {m06.normaliser_nom(p["nom"]) for p in formulaires["rd"] if p["nouveau"]}
         nouvelles = frozenset(ops.modifiees) | {l["marque"] for l in ops.lancees}
         ecretages = _ecreter_prix(formulaires, precedent, variation_max, nouvelles)
+        ecretages += _controle_des_prix(formulaires, precedent, {**marques, **{l["marque"]: l["marche"] for l in ops.lancees}},
+                                        evenements, ctx.periode, nouvelles)
         ecretages += _anti_dumping(
             registre, formulaires, brut if not par_defaut else None, prec, _couts_sans_historique(registre, prec, ops, formulaires)
         )
-        _controler_investissement(registre, formulaires, ctx.periode, finance.chiffre_affaires.get(entreprise, 0), env.ipc_suivant)
+        _controler_investissement(registre, formulaires, ctx.periode, finance.chiffre_affaires.get(entreprise, 0), env.ipc_suivant,
+                                  evenements)
         avant = totaux_par_entreprise(distribution.effectifs, {entreprise: sorted(marques)})[entreprise]
-        lignes = calculer_engagements(formulaires, registre, ipc, avant)
+        lignes = calculer_engagements(formulaires, registre, ipc, avant, ipc * m10.multiplicateur_cout(evenements, "commerciaux", ctx.periode))
         budget = budget_de_la_periode(finance.budget_suivant[entreprise], prets, entreprise, ctx.periode)
         lignes_apres, coupes, depassement = couper(lignes, budget)
         formulaires = appliquer_coupes_aux_formulaires(formulaires, lignes_apres)
@@ -477,6 +507,26 @@ def ecritures_portefeuille(periode: int, entreprise: str, portefeuille: EtatPort
             e = gl.charge(periode, entreprise, gl.EXCEPTIONNELS, portefeuille.couts_retrait[m.id], "M06", f"retrait de {m.id}")
             if e is not None:
                 ecritures.append(e)
+    return ecritures
+
+
+def ecritures_amendes(periode: int, entreprise: str, portefeuille: EtatPortefeuille, marche: Any, distribution: EtatDistribution,
+                      env: Any) -> list[gl.Ecriture]:
+    """Amende réglementaire (M10 §4.5 b) : taux × CA réalisé dans le périmètre par une marque non conforme
+    à une réglementation en vigueur, imputé en éléments exceptionnels."""
+    ecritures = []
+    for e in env.evenements:
+        if e["code"] != "EV-REG" or e["sanction"] != "amende" or periode < e["periode_effet"]:
+            continue
+        for b in portefeuille.non_conformes.get(e["id"], ()):
+            m = portefeuille.marque(b)
+            if m is None or m.entreprise != entreprise:
+                continue
+            ventes = marche.ventes.get(b, {})
+            ca = sum(ventes.get(s, {}).get(c, 0.0) * pn for s in e["segments"] for c, pn in distribution.prix_nets.get(b, {}).items())
+            x = gl.charge(periode, entreprise, gl.EXCEPTIONNELS, en_centimes(ca * float(e["taux"])), "M10", f"amende {e['id']} {b}")
+            if x is not None:
+                ecritures.append(x)
     return ecritures
 
 
@@ -605,6 +655,7 @@ def comptabiliser(ctx: Contexte) -> Sortie:
         propres = list(ecritures_chiffre_affaires(ctx.periode, entreprise, portefeuille, marche, distribution))
         propres += ecritures_capacite(ctx.periode, entreprise, portefeuille, capacite)
         propres += ecritures_portefeuille(ctx.periode, entreprise, portefeuille)
+        propres += ecritures_amendes(ctx.periode, entreprise, portefeuille, marche, distribution, env)
         propres += ecritures_prets(ctx.periode, entreprise, prets)
         for ligne in decisions.engagements:
             compte = compte_d_engagement(ligne, decisions.formulaires)

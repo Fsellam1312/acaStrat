@@ -10,6 +10,7 @@ décisions appliquées (après écrêtages et coupes) ; resoumises, elles redonn
 from __future__ import annotations
 
 import dataclasses
+import functools
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -30,10 +31,13 @@ def decisions_reelles(etat: EtatPeriode) -> dict[str, dict[str, Any]]:
     return {f: _degeler(d.formulaires) for f, d in etat.decisions_appliquees.items()}
 
 
-def decisions_reconduites(precedent: EtatPeriode) -> dict[str, dict[str, Any]]:
-    """Jeux par défaut de chaque entreprise (reconduction des décisions nominales de la période précédente)."""
+def decisions_reconduites(precedent: EtatPeriode, part_recherche_max: float | None = None) -> dict[str, dict[str, Any]]:
+    """Jeux par défaut de chaque entreprise (reconduction des décisions nominales de la période précédente).
+
+    `part_recherche_max` : plafond appliqué comme le fait le contrôle de l'étape 0 pour un jeu non soumis.
+    """
     en_cours = {p.id for p in precedent.sous_etat("portefeuille").projets if p.statut == EN_COURS}
-    return {f: reconduction(d.formulaires, en_cours) for f, d in precedent.decisions_appliquees.items()}
+    return {f: reconduction(d.formulaires, en_cours, part_recherche_max) for f, d in precedent.decisions_appliquees.items()}
 
 
 def _env_fige(ctx: Any) -> Sortie:
@@ -48,6 +52,8 @@ def declarations_de_rejeu(env_fige: bool = False, modificateur: Modificateur | N
             break
         if d.code == "M10" and env_fige:
             d = dataclasses.replace(d, executer=_env_fige)
+        if d.etape == 0:
+            d = dataclasses.replace(d, executer=functools.partial(d.executer, rejeu=True))
         if d.etape == 0 and modificateur is not None:
             original = d.executer
 

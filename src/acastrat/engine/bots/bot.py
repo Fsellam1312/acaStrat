@@ -296,6 +296,26 @@ def meilleure_reponse(s: _Session, cr: Croyances, b: str, bas: float, haut: floa
     return float(grille[int(np.argmax(valeurs))])
 
 
+def prix_analogie(s: _Session, marche: str) -> float:
+    """Prix moyen public (pondéré par les sièges) des marques des autres marchés : ancre d'un marché naissant."""
+    autres = [m for mm, d in s.actualites["marches"].items() if mm != marche for m in d["marques"] if m.get("prix")]
+    tot = sum(m["sieges"] for m in autres)
+    return sum(m["sieges"] * m["prix"] for m in autres) / tot if tot > 0 else 0.0
+
+
+def reference_ancree(s: _Session, cr: Croyances, segment: str) -> tuple[float, str]:
+    """Prix de référence des concurrents ; sur un marché à moins de 3 marques concurrentes, mélangé au prix
+    d'analogie (poids des concurrents manquants), faute de quoi des prix relatifs > 1 s'entraînent sans fin."""
+    n = len({b for b in cr.prix if cr.entreprise_de.get(b) != s.f})
+    if n >= 3:
+        return prix_reference(cr, segment, s.f), f"prix de référence des concurrents sur {segment}"
+    ancre = prix_analogie(s, cr.marche)
+    if n == 0:
+        return ancre, "prix moyen public des autres marchés (premier entrant)"
+    ref = (n * prix_reference(cr, segment, s.f) + (3 - n) * ancre) / 3.0
+    return ref, f"prix des {n} concurrent(s) sur {segment}, ancré sur le prix moyen des autres marchés"
+
+
 def prix_vise(s: _Session, cr: Croyances, b: str, cible: Cible, menaces_b: Sequence[Mapping[str, Any]]) -> float:
     precedent = float(s.precedentes["mix"][b]["prix"])
     a = s.config.archetype
@@ -315,10 +335,10 @@ def prix_vise(s: _Session, cr: Croyances, b: str, cible: Cible, menaces_b: Seque
     actuel = segment_principal(cr, b)
     seuil = float(s.regles.valeur("m12.seuil_ecart_rd"))
     transition = actuel is not None and actuel != segment and (cible.ecart is None or cible.ecart > seuil)
-    reference = prix_reference(cr, segment, s.f)
+    reference, quoi = reference_ancree(s, cr, segment)
     relatif = sum(s.archetype["prix_relatif"]) / 2.0
     vise = relatif * reference
-    motif = f"{_fr(relatif, 2)} × prix de référence des concurrents sur {segment} ({_fr(reference, 2)} €)"
+    motif = f"{_fr(relatif, 2)} × {quoi} ({_fr(reference, 2)} €)"
     if transition:
         # produit pas encore repositionné vers son nouveau segment : le prix est tenu
         vise = precedent
@@ -355,47 +375,304 @@ def _marque_du_projet(nom: str) -> str:
     return nom.split(" ")[0]
 
 
-def recherche(s: _Session, cibles: Mapping[str, Cible], marques: Mapping[str, str], budget: float) -> tuple[list, list, list, dict]:
+# ----------------------------------------------------------------------------------------
+# Événements publics (M10 §4.6) : lus dans les actualités, jamais dans le moteur
+# ----------------------------------------------------------------------------------------
+def _evenements(s: _Session, code: str) -> list[Mapping[str, Any]]:
+    return [e for e in s.actualites["environnement"].get("evenements", []) if e["code"] == code]
+
+
+def seuils_reglementaires(s: _Session, marche: str) -> dict[str, float]:
+    """Seuils des réglementations annoncées sur le marché (attribut -> seuil le plus exigeant). Le Facile ne
+    réagit qu'à l'entrée en vigueur : il ne retient une réglementation que si elle s'applique en t+1 (§4.4)."""
+    seuils: dict[str, float] = {}
+    for e in _evenements(s, "EV-REG"):
+        if e["marche"] != marche or (s.facile and e["periode_effet"] > s.t + 1):
+            continue
+        seuils[e["attribut"]] = max(seuils.get(e["attribut"], float("-inf")), float(e["seuil"]))
+    return seuils
+
+
+def conforme(spec: Mapping[str, float], seuils: Mapping[str, float]) -> bool:
+    return all(float(spec[k]) >= v for k, v in seuils.items())
+
+
+def mettre_en_conformite(s: _Session, marche: str, spec: Mapping[str, float]) -> dict[str, float]:
+    """Relève les attributs réglementés au seuil (arrondi au pas du manuel, par excès)."""
+    sortie = dict(spec)
+    for k, v in seuils_reglementaires(s, marche).items():
+        if sortie[k] < v:
+            bas, haut = (float(x) for x in s.regles.monde["marches"][marche]["attributs"][k]["plage"])
+            pas = 1.0 if haut - bas > 20 else 0.5
+            sortie[k] = min(haut, math.ceil(v / pas) * pas)
+    return sortie
+
+
+def multiplicateur_cout(s: _Session, categorie: str, periode: int) -> float:
+    f = 1.0
+    for e in _evenements(s, "EV-COST"):
+        if e["categorie"] == categorie and periode >= e["periode_effet"]:
+            f *= 1.0 + float(e["variation"])
+    return f
+
+
+def hausse_prix_max(s: _Session, marche: str, periode: int) -> float | None:
+    valeurs = [float(e["hausse_max"]) for e in _evenements(s, "EV-PRIX")
+               if marche in e["marches"] and e["periode_effet"] <= periode < e["periode_effet"] + e["duree"]]
+    return min(valeurs) if valeurs else None
+
+
+def generation_annoncee(s: _Session, periode: int) -> bool:
+    """Nouvelle génération de GPU en `periode` : calendrier du manuel ou événement EV-GPU annoncé."""
+    return periode in (s.regles.valeur("m10.generations_gpu") or []) or \
+        any(e["periode_effet"] == periode for e in _evenements(s, "EV-GPU"))
+
+
+# ----------------------------------------------------------------------------------------
+# Étape 4 : tactique — R&D, conformité réglementaire, entrée sur Codeq et portefeuille
+# ----------------------------------------------------------------------------------------
+def _montant_rd(s: _Session, p: Mapping[str, Any], plafond: float) -> float | None:
+    """Financement d'un projet en cours : reste à financer d'après la dernière faisabilité (budget requis exact,
+    +3 %) ou la dernière estimation immédiate (reste estimé à sa date, moins ce qui a été dépensé depuis), au plus
+    `plafond` ; None si aucune n'est connue. Lu dans les rapports privés successifs de l'entreprise."""
+    depense = float(p.get("depense", 0)) / 100.0
+    for periode in range(s.t, -1, -1):
+        rap = s.vue.rapports[periode]
+        faisab = (rap.get("faisabilites") or {}).get(p["id"])
+        estim = (rap.get("estimations") or {}).get(p["id"])
+        if faisab is None and estim is None:
+            continue
+        if faisab is not None:
+            total = faisab["budget_requis"] / 100.0 * 1.03
+            reste = total - depense
+        else:
+            # l'estimation porte sur le reste avant la dépense de sa période
+            total = estim / 100.0
+            avant = next((float(q.get("depense", 0)) / 100.0 for q in rap.get("projets") or [] if q["id"] == p["id"]), 0.0)
+            formulaires = ((rap.get("decisions") or {}).get("formulaires")) or {}
+            avant -= sum(float(r.get("budget", 0.0)) for r in formulaires.get("rd", []) if r["projet"] == p["id"])
+            reste = total - (depense - avant)
+        if reste <= 0:
+            reste = 0.05 * total  # projet dans la fenêtre d'achèvement : petit complément
+        return round(min(reste, plafond), 2)
+    return None
+
+
+def _id_marque(s: _Session, marche: str, rang: int = 1) -> str:
+    return f"{s.f}-{s.regles.codes_marches[marche]}-{rang:02d}"
+
+
+def _prochaine_marque(s: _Session, marche: str) -> str:
+    """Identifiant que recevra la prochaine marque de l'entreprise sur le marché (règle publique de M06)."""
+    publiques = (s.vue.publique[s.t]["sous_etats"].get("portefeuille") or {}).get("marques") or []
+    n = sum(1 for m in publiques if m["entreprise"] == s.f and m["marche"] == marche)
+    return _id_marque(s, marche, n + 1)
+
+
+@dataclasses.dataclass
+class Entree:
+    """Entrée sur Codeq décidée par le bot (§4.3, journal D28)."""
+
+    segment: str | None = None
+    lancement: dict[str, Any] | None = None  # action « lancer » de la période
+    etudes: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
+
+def declencheur_codeq(s: _Session) -> str | None:
+    """Règle d'entrée de l'archétype (§4.3), sur données publiques ; None tant que l'entrée n'est pas décidée."""
+    params = s.archetype.get("entree_codeq") or {}
+    tour = s.t + 1
+    if tour < int(params.get("tour_min", 1)):
+        return None
+    marches = s.actualites["marches"]
+    codeq = marches.get("codeq", {})
+    total = sum(float(m.get("taille_valeur", 0.0)) for m in marches.values())
+    part = float(codeq.get("taille_valeur", 0.0)) / total if total > 0 else 0.0
+    sieges = float(codeq.get("taille_sieges", 0.0))
+    a = s.config.archetype
+    if a == "reactif":
+        rng = np.random.default_rng([s.config.graine, s.t, zlib.crc32(f"{s.f}:codeq".encode())])
+        return "décision au hasard de sa graine" if rng.random() < float(params.get("probabilite", 0.25)) else None
+    if "part_valeur_min" in params and part >= float(params["part_valeur_min"]):
+        return f"Codeq pèse {_pct(part, 0)} de la valeur des deux marchés"
+    if "tour_max" in params and tour >= int(params["tour_max"]) - 3:
+        return f"lancement au tour {params['tour_max']} au plus tard"
+    if params.get("taille_min") is not None:
+        if sieges < float(params["taille_min"]):
+            return None
+        if params.get("concurrent_rentable"):
+            rentables = {e["entreprise"] for e in s.actualites["entreprises"] if (e.get("contribution_nette") or 0.0) > 0}
+            if not any(m["entreprise"] != s.f and m["valeur"] > 0 and m["entreprise"] in rentables
+                       for m in codeq.get("marques", [])):
+                return None
+            return f"Codeq atteint {_fr(sieges, 0)} sièges et un concurrent y est rentable"
+        return f"Codeq atteint {_fr(sieges, 0)} sièges"
+    if "part_valeur_min" in params or "tour_max" in params:
+        return None
+    return "entrée précoce (archétype)"
+
+
+def potentiels_e14(cr: Croyances, vue: VueEquipe) -> dict[str, float]:
+    """Acheteurs potentiels à t+1 par segment, d'après la dernière prévision E14 (biaisée sur Codeq)."""
+    etudes = vue.etudes_de_type("E14", cr.marche)
+    if not etudes:
+        return {}
+    return {l["segment"]: float(l["acheteurs_potentiels"]) for l in etudes[-1]["tableaux"]["prevision"]
+            if l["horizon"] == "t+1" and l["segment"] != "total"}
+
+
+def segment_entree(s: _Session, cr: Croyances) -> str:
+    """Segment visé à l'entrée : cibles de l'archétype, segment du leader (Suiveur), croissance (Prospecteur),
+    sinon le plus grand potentiel (E14)."""
+    taille = potentiels_e14(cr, s.vue)
+    a = s.config.archetype
+    cibles = [x for x in s.archetype.get("cibles", {}).get(cr.marche, []) if x in cr.segments]
+    if cibles:
+        return cibles[0]
+    if a == "reactif":
+        rng = np.random.default_rng([s.config.graine, s.t, zlib.crc32(f"{s.f}:segment".encode())])
+        return cr.segments[int(rng.integers(len(cr.segments)))]
+    if a == "suiveur":
+        concurrentes = [b for b in cr.valeur if cr.entreprise_de.get(b) != s.f and cr.valeur[b] > 0]
+        if concurrentes:
+            lead = max(sorted(concurrentes), key=lambda b: cr.valeur[b])
+            seg = segment_principal(cr, lead)
+            if seg:
+                return seg
+    poids = {x: taille.get(x, 1.0) for x in cr.segments}
+    if a == "prospecteur":
+        poids = {x: v * (1.0 + cr.croissance_segments.get(x, 0.0)) ** 4 for x, v in poids.items()}
+    return max(sorted(poids), key=lambda x: poids[x])
+
+
+def recherche(s: _Session, cibles: Mapping[str, Cible], marques: Mapping[str, str], budget: float,
+              cr_codeq: Croyances | None = None) -> tuple[list, list, list, dict, Entree]:
     """Projets (§4.4) : un projet par marque dont l'écart de position dépasse δ_RD ; Normal : estimation
     immédiate puis financement à l'estimation ; Expert : étude de faisabilité puis budget exact.
-    Retourne (rd, estimations, portefeuille, intensites des marques modifiées)."""
+    Mise en conformité réglementaire et entrée sur Codeq (journal D28).
+    Retourne (rd, estimations, portefeuille, intensites des marques modifiées, entrée)."""
     rd, estimations, portefeuille, modifiees = [], [], [], {}
+    prioritaires: list[dict[str, Any]] = []  # conformité et entrée : coupés en dernier (§4.5)
+    entree = Entree()
     projets = list(s.rapport.get("projets") or [])
     publiques = {m["id"]: m for m in ((s.vue.publique[s.t]["sous_etats"].get("portefeuille") or {}).get("marques") or [])}
-    estim = s.rapport.get("estimations") or {}
-    faisab = s.rapport.get("faisabilites") or {}
+    projets_utilises = {m.get("projet") for m in publiques.values()}
     max_estimations = int(s.regles.valeur("m06.max_estimations"))
+    plafond = float(s.regles.valeur("m12.part_budget_rd_max")) * budget
+    sur_codeq = "codeq" in marques.values()
+    id_entree = _prochaine_marque(s, "codeq")
+    abandons = set()
+    apres_modification: dict[str, Mapping[str, float]] = {}  # marque -> caractéristiques après modification
+
+    # conformité : un projet en cours qui ne respecte pas une réglementation annoncée est abandonné
     for p in projets:
         b = _marque_du_projet(p["nom"])
-        if b not in marques:
+        seuils = seuils_reglementaires(s, p["marche"])
+        if p["statut"] == "en_cours" and seuils and not conforme(p["attributs"], seuils):
+            abandons.add(p["id"])
+            rd.append({"projet": p["id"], "budget": 0.0, "abandon": True})
+            s.dire("CONFORMITE", f"Projet {p['id']} abandonné : spécification sous le seuil réglementaire annoncé.")
+
+    for p in projets:
+        if p["id"] in abandons:
             continue
-        if p["statut"] == "acheve" and p.get("periode_achevement") is not None and publiques.get(b, {}).get("projet") != p["id"] \
-                and (publiques.get(b, {}).get("periode_modification") or 0) < p["periode_creation"]:
-            portefeuille.append({"action": "modifier", "marque": b, "projet": p["id"]})
-            modifiees[b] = (float(publiques[b]["intensite_base"]), float(p["intensite_base"]))
-            s.dire("PORTEFEUILLE", f"Marque {b} : projet {p['id']} achevé → modification de la marque.")
+        b = _marque_du_projet(p["nom"])
+        lancement = b == id_entree and p["marche"] == "codeq" and not sur_codeq
+        if b not in marques and not lancement:
+            continue
+        if p["statut"] == "acheve" and p.get("periode_achevement") is not None and p["id"] not in projets_utilises:
+            if lancement:
+                entree.lancement = {"action": "lancer", "marque": id_entree, "nom": f"{s.f} Code", "marche": "codeq",
+                                    "projet": p["id"]}
+                portefeuille.append(entree.lancement)
+                modifiees[id_entree] = (0.0, float(p["intensite_base"]))
+                s.dire("PORTEFEUILLE", f"Projet {p['id']} achevé → lancement de la marque {id_entree} sur Codeq.")
+            elif (publiques.get(b, {}).get("periode_modification") or 0) <= p["periode_creation"]:
+                # un projet créé en P est plus récent que toute modification faite en P
+                portefeuille.append({"action": "modifier", "marque": b, "projet": p["id"]})
+                modifiees[b] = (float(publiques[b]["intensite_base"]), float(p["intensite_base"]))
+                apres_modification[b] = p["attributs"]
+                s.dire("PORTEFEUILLE", f"Marque {b} : projet {p['id']} achevé → modification de la marque.")
         elif p["statut"] == "en_cours":
-            if p["id"] in faisab and faisab[p["id"]].get("periode") == s.t:
-                montant = faisab[p["id"]]["budget_restant"] / 100.0 * 1.03
-                rd.append({"projet": p["id"], "budget": round(montant, 2)})
-                s.dire("RD", f"Projet {p['id']} : faisabilité connue → budget {_euros(montant)}.")
-            elif p["id"] in estim:
-                montant = estim[p["id"]] / 100.0
-                rd.append({"projet": p["id"], "budget": round(montant, 2)})
-                s.dire("RD", f"Projet {p['id']} : financé à l'estimation immédiate, {_euros(montant)}.")
+            urgent = lancement or not conforme(publiques.get(b, {}).get("attributs") or p["attributs"],
+                                               seuils_reglementaires(s, p["marche"]))
+            cap = budget * float((s.archetype.get("entree_codeq") or {}).get("part_budget_max", 0)) if lancement else 0.0
+            montant = _montant_rd(s, p, max(plafond, cap))
+            if montant is not None:
+                (prioritaires if urgent else rd).append({"projet": p["id"], "budget": montant})
+                s.dire("RD", f"Projet {p['id']} : financé {_euros(montant)} (reste estimé moins dépense cumulée).")
             elif len(estimations) < max_estimations:
                 rd.append({"projet": p["id"], "budget": 0.0})
                 estimations.append(p["id"])
-    occupees = {_marque_du_projet(p["nom"]) for p in projets if p["statut"] == "en_cours"} | set(modifiees)
-    if s.facile and s.config.archetype != "reactif":
-        return rd, estimations, portefeuille, modifiees
-    seuil = float(s.regles.valeur("m12.seuil_ecart_rd"))
+    occupees = {_marque_du_projet(p["nom"]) for p in projets if p["statut"] == "en_cours" and p["id"] not in abandons} \
+        | set(modifiees)
     numeros = [int(p["id"].rsplit("-", 1)[1]) for p in projets if p["id"].rsplit("-", 1)[-1].isdigit()]
     numero = max(numeros, default=0)
-    actifs = sum(1 for p in projets if p["statut"] == "en_cours")
+    actifs = sum(1 for p in projets if p["statut"] == "en_cours" and p["id"] not in abandons)
+    max_actifs = int(s.regles.valeur("m06.max_projets_actifs"))
+
+    def creer(b: str, marche: str, spec: Mapping[str, float], financement: float, motif: str) -> None:
+        nonlocal numero, actifs
+        numero += 1
+        ident = f"{s.f}-P{s.regles.codes_marches[marche]}-{numero:03d}"
+        nouveau = {"projet": ident, "nouveau": True, "nom": f"{b} v{s.t + 1}", "marche": marche, "x": dict(spec),
+                   "intensite_visee": "minimale", "budget": round(financement, 2)}
+        if s.expert and financement == 0:
+            nouveau["faisabilite"] = True
+            motif += " ; étude de faisabilité"
+        elif len(estimations) < max_estimations:
+            estimations.append(ident)
+            motif += " ; estimation immédiate demandée"
+        (prioritaires if financement > 0 else rd).append(nouveau)
+        actifs += 1
+        s.dire("RD", f"{motif} → projet {ident}" + (f", financé {_euros(financement)} dès sa création." if financement else "."))
+
+    # mise en conformité des marques (Normal et Expert dès l'annonce, Facile à l'entrée en vigueur), jugée sur
+    # les caractéristiques après la modification de la période ; un projet en cours est conforme (sinon abandonné)
+    en_developpement = {_marque_du_projet(p["nom"]) for p in projets if p["statut"] == "en_cours" and p["id"] not in abandons}
+    for b in sorted(marques):
+        seuils = seuils_reglementaires(s, marques[b])
+        if b in en_developpement or not seuils or b not in publiques or actifs >= max_actifs \
+                or conforme(apres_modification.get(b, publiques[b]["attributs"]), seuils):
+            continue
+        c = cibles.get(b)
+        base = c.specification if c is not None and c.specification is not None and c.ecart is not None \
+            and c.ecart > float(s.regles.valeur("m12.seuil_ecart_rd")) else publiques[b]["attributs"]
+        spec = mettre_en_conformite(s, marques[b], base)
+        montant = min(plafond, float(s.regles.valeur("m12.budget_conformite")[marques[b]]) * s.ipc)
+        creer(b, marques[b], spec, montant, f"Marque {b} sous le seuil réglementaire annoncé ({', '.join(sorted(seuils))})")
+        occupees.add(b)
+
+    # entrée sur Codeq
+    if not sur_codeq and cr_codeq is not None and not any(_marque_du_projet(p["nom"]) == id_entree and p["id"] not in abandons
+                                                           and p["statut"] in ("en_cours", "acheve") for p in projets):
+        motif = declencheur_codeq(s)
+        if motif is not None:
+            segment = segment_entree(s, cr_codeq)
+            entree.segment = segment
+            tau = 0.0 if s.facile else float(s.archetype.get("anticipation_derive", s.niveau["anticipation_derive"]))
+            cible = cible_de_marque(cr_codeq, s.regles, s.config.archetype, id_entree, segment, tau, s.f)
+            if cible.specification is None:
+                entree.etudes = [{"type": "E5", "marche": "codeq", "renforce": False}]
+                s.dire("CODEQ", f"Entrée décidée ({motif}) : besoins de {segment} inconnus → étude E5 sur Codeq.")
+            elif 3 * plafond < float(s.regles.valeur("m12.budget_entree_codeq")) * s.ipc:
+                s.dire("CODEQ", f"Entrée décidée ({motif}) mais reportée : le budget ({_euros(budget)}) ne permet pas de "
+                       "financer le projet en trois périodes.")
+            elif actifs < max_actifs:
+                params = s.archetype.get("entree_codeq") or {}
+                financement = 0.0
+                if params.get("financement_immediat"):
+                    financement = min(float(s.regles.valeur("m12.budget_entree_codeq")) * s.ipc,
+                                      float(params.get("part_budget_max", 0.45)) * budget)
+                creer(id_entree, "codeq", mettre_en_conformite(s, "codeq", cible.specification), financement,
+                      f"Entrée sur Codeq ({motif}), segment {segment}")
+
+    if s.facile and s.config.archetype != "reactif":
+        return prioritaires + rd, estimations, portefeuille, modifiees, entree
+    seuil = float(s.regles.valeur("m12.seuil_ecart_rd"))
     for b in sorted(marques):
         c = cibles.get(b)
-        if b in occupees or c is None or actifs >= int(s.regles.valeur("m06.max_projets_actifs")):
+        if b in occupees or c is None or actifs >= max_actifs:
             continue
         spec = None
         if s.config.archetype == "reactif":
@@ -406,22 +683,11 @@ def recherche(s: _Session, cibles: Mapping[str, Cible], marques: Mapping[str, st
                 spec[k] = float(min(haut, spec[k] * 2 if haut > 20 else spec[k] + 1))
         elif c.ecart is not None and c.ecart > seuil and c.specification is not None:
             spec = dict(c.specification)
-        if spec is None or (budget > 0 and sum(r["budget"] for r in rd) > 0.3 * budget):
+        if spec is None or (budget > 0 and sum(r.get("budget", 0.0) for r in prioritaires + rd) > 0.3 * budget):
             continue
-        numero += 1
-        ident = f"{s.f}-P{s.regles.codes_marches[marques[b]]}-{numero:03d}"
-        nouveau = {"projet": ident, "nouveau": True, "nom": f"{b} v{s.t + 1}", "marche": marques[b], "x": spec,
-                   "intensite_visee": "minimale", "budget": 0.0}
-        if s.expert:
-            nouveau["faisabilite"] = True
-            s.dire("RD", f"Marque {b} : écart {_fr(c.ecart, 2)} > {_fr(seuil, 2)} → projet {ident} avec étude de faisabilité.")
-        elif len(estimations) < max_estimations:
-            estimations.append(ident)
-            ecart = f"écart {_fr(c.ecart, 2)} > {seuil}" if c.ecart is not None else "essai"
-            s.dire("RD", f"Marque {b} : {ecart} → projet {ident}, estimation immédiate demandée.")
-        rd.append(nouveau)
-        actifs += 1
-    return rd, estimations, portefeuille, modifiees
+        ecart = f"écart {_fr(c.ecart, 2)} > {_fr(seuil, 2)}" if c.ecart is not None else "essai"
+        creer(b, marques[b], mettre_en_conformite(s, marques[b], spec), 0.0, f"Marque {b} : {ecart}")
+    return prioritaires + rd, estimations, portefeuille, modifiees, entree
 
 
 # ----------------------------------------------------------------------------------------
@@ -518,13 +784,17 @@ def _priorites(s: _Session, croyances: Mapping[str, Croyances], marques: Mapping
     poids = {}
     publiques = {m["id"]: m for m in ((s.vue.publique[s.t]["sous_etats"].get("portefeuille") or {}).get("marques") or [])}
     delta = float(s.regles.valeur("m09.delta_experimentation"))
+    valeurs = {b: croyances[m].valeur.get(b, 0.0) for b, m in marques.items()}
+    vendues = [v for v in valeurs.values() if v > 0]
     for b, m in marques.items():
         cr = croyances[m]
-        w = max(cr.valeur.get(b, 0.0), 1.0)
+        # marque lancée (pas encore de ventes) : poids moyen des marques de l'entreprise (soutien de lancement)
+        w = max(valeurs[b], 1.0) if b in publiques else (sum(vendues) / len(vendues) if vendues else 1.0)
         cibles_a = set(s.archetype.get("cibles", {}).get(m, []))
         if cibles_a and cibles[b].segment in cibles_a:
             w *= 1.5
-        recente = max(publiques.get(b, {}).get("periode_lancement") or 0, publiques.get(b, {}).get("periode_modification") or 0)
+        recente = max(publiques.get(b, {}).get("periode_lancement") or 0, publiques.get(b, {}).get("periode_modification") or 0) \
+            if b in publiques else s.t + 1
         if s.config.archetype == "prospecteur" and recente >= s.t - 1 and s.t > 0:
             w *= 1.5
         if s.expert and b in cr.effets_pub and "part_volume" in cr.effets_pub[b]:
@@ -554,8 +824,7 @@ def _achat_parc(s: _Session, marques: Mapping[str, str], plans: Mapping[str, flo
     utilisations = [((s.vue.rapports[p].get("capacite") or {}).get("utilisation_parc") or {}).get(s.f, 0.0) for p in (s.t - 1, s.t)]
     if min(utilisations) <= seuil:
         return 0.0
-    generations = s.regles.valeur("m10.generations_gpu") or []
-    if not s.facile and (s.t + 1) in generations:
+    if not s.facile and generation_annoncee(s, s.t + 1):
         s.dire("CAPACITE", "Génération de GPU annoncée pour la période suivante : achat de parc reporté.")
         return 0.0
     cap = s.rapport.get("capacite") or {}
@@ -582,11 +851,12 @@ def engagements(s: _Session, decisions: Mapping[str, Any]) -> dict[str, float]:
     apres = {c: sum(f[cle] for f in decisions["force_commerciale"].values()) for c, cle in CANAUX_ETP.items()}
     effectifs = (s.rapport.get("force_commerciale") or {}).get("effectifs") or {}
     avant = {c: sum(int(v.get(c, 0)) for v in effectifs.values()) for c in CANAUX_ETP}
-    etp = sum(n * float(cout_etp[c]) * s.ipc for c, n in apres.items())
+    ipc_fc = s.ipc * multiplicateur_cout(s, "commerciaux", s.t + 1)  # hausses de coûts annoncées (EV-COST)
+    etp = sum(n * float(cout_etp[c]) * ipc_fc for c, n in apres.items())
 
     def moyen(compo: Mapping[str, int]) -> float:
         tot = sum(compo.values())
-        return sum(n * float(cout_etp[c]) * s.ipc for c, n in compo.items()) / tot if tot else 0.0
+        return sum(n * float(cout_etp[c]) * ipc_fc for c, n in compo.items()) / tot if tot else 0.0
 
     delta = sum(apres.values()) - sum(avant.values())
     if delta > 0:
@@ -623,8 +893,10 @@ def _conformite_budget(s: _Session, decisions: dict[str, Any], plafond: float, b
         if e["total"] <= plafond:
             break
         if r["budget"] > 0:
-            r["budget"] = 0.0
-            mesures.append(f"financement du projet {r['projet']} reporté")
+            # réduit juste assez ; reporté entièrement si le reste ne vaut pas la peine (moins de 20 %)
+            reduit = r["budget"] - (e["total"] - plafond)
+            r["budget"] = round(reduit, 2) if reduit >= 0.2 * r["budget"] else 0.0
+            mesures.append(f"financement du projet {r['projet']} " + (f"réduit à {_euros(r['budget'])}" if r["budget"] else "reporté"))
             e = engagements(s, decisions)
     while e["total"] > plafond and decisions["etudes"]:
         retiree = decisions["etudes"].pop()
@@ -640,6 +912,47 @@ def _conformite_budget(s: _Session, decisions: dict[str, Any], plafond: float, b
         e = engagements(s, decisions)
     s.dire("BUDGET", f"Dépenses ramenées de {_euros(depart['total'])} à {_euros(e['total'])} (budget {_euros(budget)}) : "
            + " ; ".join(mesures) + ".")
+
+
+def cout_lancement(s: _Session, intensite: float) -> float | None:
+    """Coût unitaire estimé d'une marque à lancer : intensité du projet × coût par UC de ses marques actuelles."""
+    cap = s.rapport.get("capacite") or {}
+    couts = cap.get("cout_unitaire_estime") or {}
+    intensites = cap.get("intensite") or {}
+    ratios = sorted(float(couts[b]) / float(intensites[b]) for b in couts if float(intensites.get(b, 0.0)) > 0)
+    return intensite * ratios[len(ratios) // 2] if ratios else None
+
+
+def segment_du_projet(s: _Session, cr: Croyances, spec: Mapping[str, float]) -> str:
+    """Segment dont l'idéal estimé est le plus proche de la perception attendue de la spécification."""
+    attendue = {k: cr.perception_predite(s.regles, k, float(spec[k])) for k in cr.attributs}
+    candidats = [x for x in cr.segments if cr.ideaux.get(x)]
+    if not candidats:
+        return segment_entree(s, cr)
+    return min(candidats, key=lambda x: (sum(cr.poids(x)[k] * (attendue[k] - cr.ideaux[x].get(k, attendue[k])) ** 2
+                                             for k in cr.attributs), x))
+
+
+def prix_lancement(s: _Session, cr: Croyances, b: str, cible: Cible, cout: float | None) -> float:
+    """Prix d'une marque lancée : prix de référence des concurrents sur le segment (Suiveur : marque imitée
+    −5 %) ; premier entrant : prix moyen public de ses autres marchés (analogie), × prix relatif de l'archétype.
+    Plancher prudent : coût estimé couvert dans le canal le moins rémunérateur, avec 10 % de marge (§4.4)."""
+    relatif = sum(s.archetype["prix_relatif"]) / 2.0
+    if s.config.archetype == "suiveur" and cible.imitee:
+        vise = cr.prix[cible.imitee] * (1.0 - float(s.archetype.get("rabais_imitation", 0.05)))
+        motif = f"prix de {cible.imitee} moins le rabais d'imitation"
+    else:
+        reference, quoi = reference_ancree(s, cr, cible.segment)
+        vise = relatif * reference
+        motif = f"{_fr(relatif, 2)} × {quoi} ({_fr(reference, 2)} €)"
+    if cout is not None:
+        canaux = s.regles.groupe("m04.canaux")
+        facteur = min((1 - c["remise"]) * (1 - c["frais_marge"]) for c in canaux.values())
+        plancher = 1.1 * 1.02 * cout / facteur
+        if vise < plancher:
+            vise, motif = plancher, motif + f", relevé au plancher prudent {_fr(plancher, 2)} €"
+    s.dire("PRIX", f"Lancement de {b} : {motif} → {_fr(vise, 2)} €.")
+    return vise
 
 
 def _journal(s: _Session, marques: Mapping[str, str], demandes: Mapping[str, float]) -> dict[str, Any]:
@@ -662,6 +975,9 @@ def decider(vue: VueEquipe, regles: ReglesPubliques, config: ConfigBot) -> Decis
     marches = sorted(set(marques.values()))
     eta = float(s.niveau["lissage_croyances"])
     croyances = {m: percevoir(vue, regles, m, eta, "conjointe" if s.expert else "declarees") for m in marches}
+    # Codeq vu de l'extérieur : prévision E14 (veille) et besoins E5 avant l'entrée
+    cr_codeq = percevoir(vue, regles, "codeq", eta, "declarees") \
+        if "codeq" in regles.monde["marches"] and "codeq" not in marches else None
     for m, cr in croyances.items():
         if cr.perimees:
             s.dire("PERCEPTION", f"{m} : croyances anciennes ({', '.join(sorted(cr.perimees))}).")
@@ -678,15 +994,35 @@ def decider(vue: VueEquipe, regles: ReglesPubliques, config: ConfigBot) -> Decis
                 s.dire("DIAGNOSTIC", f"Marque {b} : menace {menace['type']} de {menace['concurrent']}.")
 
     # 4. tactique : études, R&D et portefeuille (montants fixes du budget)
-    etudes = _etudes(s, marches)
+    rd, estimations, portefeuille, modifiees, entree = recherche(s, cibles, marques, budget, cr_codeq)
+    lancees: set[str] = set()
+    if entree.lancement is not None and cr_codeq is not None:
+        nouvelle = entree.lancement["marque"]
+        projet = next(p for p in s.rapport["projets"] if p["id"] == entree.lancement["projet"])
+        segment = segment_du_projet(s, cr_codeq, projet["attributs"])
+        marques[nouvelle] = "codeq"
+        croyances["codeq"] = cr_codeq
+        tau = 0.0 if s.facile else float(s.archetype.get("anticipation_derive", s.niveau["anticipation_derive"]))
+        cibles[nouvelle] = cible_de_marque(cr_codeq, regles, config.archetype, nouvelle, segment, tau, s.f)
+        menaces_par_marque[nouvelle] = []
+        lancees.add(nouvelle)
+        s.dire("STRATEGIE", f"Marque {nouvelle} : lancement sur Codeq, segment cible {segment}.")
+    etudes = _etudes(s, sorted(set(marques.values())))
+    if cr_codeq is not None and not lancees:
+        etudes += [e for e in [{"type": "E14", "marche": "codeq", "renforce": False}, *entree.etudes] if e not in etudes]
     cout_etudes = _cout_etudes(s, etudes)
-    rd, estimations, portefeuille, modifiees = recherche(s, cibles, marques, budget)
     cout_rd = sum(r["budget"] for r in rd) + sum(float(regles.valeur("m06.cout_faisabilite")) * s.ipc for r in rd if r.get("faisabilite"))
 
     # capacité visée
     plans, demandes = {}, {}
     for b, m in marques.items():
         cr = croyances[m]
+        if b in lancees:
+            potentiel = potentiels_e14(cr, vue).get(cibles[b].segment, 0.0)
+            presents = len({x for x in cr.prix if cr.entreprise_de.get(x) != s.f})
+            demandes[b] = float(regles.valeur("m12.part_lancement")) * potentiel / (1 + presents)
+            plans[b] = demandes[b] * (1 + float(s.archetype["marge_capacite"]))
+            continue
         g = cr.croissance
         hausse = float(s.archetype.get("croissance_part", 0.0))
         demandes[b] = s.demande(b) * (1 + g) * (1 + hausse)
@@ -714,20 +1050,28 @@ def decider(vue: VueEquipe, regles: ReglesPubliques, config: ConfigBot) -> Decis
         cr, cible = croyances[m], cibles[b]
         prec = s.precedentes["mix"].get(b, {})
         prec_pub = (prec.get("pub") or {}).get("budget", 0.0)
-        pub_cibles[b] = s.lisser(prec_pub, enveloppe * priorites[b] * (1 - part_digital))
+        vise_pub = enveloppe * priorites[b] * (1 - part_digital)
+        pub_cibles[b] = vise_pub if b in lancees else s.lisser(prec_pub, vise_pub)  # lancement : sans lissage
         # prix
-        p_prec = float(prec["prix"])
-        vise = prix_vise(s, cr, b, cible, menaces_par_marque.get(b, []))
-        prix = s.lisser(p_prec, vise)
-        if b not in modifiees:
-            prix = min(max(prix, p_prec * (1 - variation) * 1.01), p_prec * (1 + variation) * 0.99)
-        plancher = s.plancher(b)
-        if b in modifiees and plancher is not None:
-            ancien, nouveau = modifiees[b]
-            plancher *= 1.3 * max(1.0, nouveau / ancien) if ancien > 0 else 1.3
-        if plancher is not None and prix < plancher:
-            s.dire("PRIX", f"Marque {b} : prix relevé au plancher prudent {_fr(plancher, 2)} € (anti-dumping).")
-            prix = plancher
+        if b in lancees:
+            prix = prix_lancement(s, cr, b, cible, cout_lancement(s, modifiees[b][1]))
+        else:
+            p_prec = float(prec["prix"])
+            vise = prix_vise(s, cr, b, cible, menaces_par_marque.get(b, []))
+            prix = s.lisser(p_prec, vise)
+            if b not in modifiees:
+                prix = min(max(prix, p_prec * (1 - variation) * 1.01), p_prec * (1 + variation) * 0.99)
+            plancher = s.plancher(b)
+            if b in modifiees and plancher is not None:
+                ancien, nouveau = modifiees[b]
+                plancher *= 1.3 * max(1.0, nouveau / ancien) if ancien > 0 else 1.3
+            if plancher is not None and prix < plancher:
+                s.dire("PRIX", f"Marque {b} : prix relevé au plancher prudent {_fr(plancher, 2)} € (anti-dumping).")
+                prix = plancher
+            controle = hausse_prix_max(s, m, s.t + 1)
+            if controle is not None and b not in modifiees and prix > p_prec * (1 + controle):
+                prix = p_prec * (1 + controle) * 0.999
+                s.dire("PRIX", f"Marque {b} : contrôle des prix annoncé, hausse limitée à {_pct(controle, 0)}.")
         # capacité
         plan = max(0, round(s.lisser(float(prec.get("plan_capacite", plans[b])), plans[b])))
         s.dire("CAPACITE", f"Marque {b} : demande {_fr(s.demande(b), 0)} sièges, croissance estimée {_pct(cr.croissance, 1, True)} → plan {_fr(plan, 0)}.")
@@ -747,6 +1091,8 @@ def decider(vue: VueEquipe, regles: ReglesPubliques, config: ConfigBot) -> Decis
         }
         # distribution
         h = habitudes_canaux(cr, cible.segment)
+        if b in lancees and not any(h.values()):
+            h = dict.fromkeys(h, 0.25)  # habitudes d'achat inconnues avant l'entrée : répartition uniforme
         prec_fc = s.precedentes.get("force_commerciale", {}).get(b, {})
         digital = enveloppe * priorites[b] * part_digital
         poids_app = h["app"] / (h["app"] + h["direct"]) if h["app"] + h["direct"] > 0 else 0.5

@@ -26,6 +26,7 @@ from ..registre import Registre
 from .communs import par_cle, par_segment, segments_du_marche
 from .contexte import Contexte, Sortie
 from .m02_perceptions import hill
+from .m10_environnement import multiplicateur_cout
 
 DIGITAL = "digital_payant"
 
@@ -313,7 +314,7 @@ def executer(ctx: Contexte) -> Sortie:
         portefeuille,
         plans_depuis_formulaires(ctx.registre, formulaires, portefeuille, population, env.ipc),
         population,
-        env.ipc,
+        env.ipc * multiplicateur_cout(env.evenements, "medias", ctx.periode),  # coût des médias (IPC, EV-COST)
         ctx.precedent.sous_etat("communication"),
         plancher_clients(ctx.precedent),
     )

@@ -117,3 +117,19 @@ def test_tournoi(tmp_path, capsys):
     assert main(["tournoi", "--scenario", str(SCENARIO_TEST), "--parties", "1", "--periodes", "1", "--composition", "fixe",
                  "--places", "F1=pirate", "--sortie", str(sortie)]) == 2
     assert "archétype inconnu" in capsys.readouterr().err
+
+
+def test_evenement_de_la_console_puis_rejouer(tmp_path, capsys):
+    """E10 : un événement annoncé par la console (`console.yaml`) est publié et rejoué à l'identique."""
+    dec = tmp_path / "decisions" / "periode-1"
+    dec.mkdir(parents=True)
+    (dec / "console.yaml").write_text(
+        "- {type: evenement, code: EV-REG, marche: dialoq, attribut: securite, seuil: 6, periode_effet: 3}\n", encoding="utf-8")
+    sortie = _simuler(tmp_path, "--decisions", str(tmp_path / "decisions"))
+    etat = json.loads((sortie / "periode-03.json").read_text(encoding="utf-8"))
+    assert [e["code"] for e in etat["sous_etats"]["env"]["evenements"]] == ["EV-REG"]
+    f1 = (sortie / "equipes" / "F1" / "periode-01.json").read_text(encoding="utf-8")
+    assert "EV-REG" in f1 and "CO-REG" in f1
+    capsys.readouterr()
+    assert main(["rejouer", "--manifeste", str(sortie)]) == 0
+    assert "identique" in capsys.readouterr().out

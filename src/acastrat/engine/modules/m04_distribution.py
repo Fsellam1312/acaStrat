@@ -23,6 +23,7 @@ from ..monnaie import en_centimes, multiplier
 from ..registre import Registre
 from .communs import marche_du_segment, par_cle
 from .contexte import Contexte, Sortie
+from .m10_environnement import multiplicateur_cout
 
 CANAUX_ETP = {"grands_comptes": "etp_grands_comptes", "integrateurs": "etp_integrateurs"}
 DIRECT, APP = "direct", "app"
@@ -306,7 +307,8 @@ def executer(ctx: Contexte) -> Sortie:
         portefeuille,
         ctx.courant("demande").population,
         ctx.courant("communication").pression,
-        couts_digitaux(registre, prec.sous_etats.get("communication"), sorted(registre.monde["marches"]), ctx.courant("env").ipc),
+        couts_digitaux(registre, prec.sous_etats.get("communication"), sorted(registre.monde["marches"]),
+                       ctx.courant("env").ipc * multiplicateur_cout(ctx.courant("env").evenements, "medias", ctx.periode)),
         prec.sous_etat("distribution"),
         prix_avant,
         prec.sous_etats.get("marche"),

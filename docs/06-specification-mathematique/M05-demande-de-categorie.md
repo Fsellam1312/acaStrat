@@ -1,6 +1,6 @@
 # M05 — Demande de catégorie
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture de l'incrément E10 en §10 (journal D28, à valider).
 > Décisions amont : journal Q3, Q9, Q10, Q11, T1, T6 ; GDD §2–§4 ; M01 (option de non-achat V0, potentiel P).
 
 ## 1. Intention pédagogique
@@ -169,6 +169,28 @@ Toutes les rétroactions (publicité d'industrie, bouche-à-oreille) passent par
 | Projections à 1 et 5 ans | Étude prévision de marché (optimiste sur Codeq) |
 | Croissance du PIB, inflation, événements annoncés | Public |
 | Intérêt pour Codeq avant tout lancement | Enquêtes (intentions déclarées) et prévision de marché |
+
+
+## 10. Précisions de lecture (incrément E10)
+
+Choix d'implémentation qui complètent la fiche (journal D28, à valider).
+
+**Diffusion.** A_{s,t} = A_{s,t−1} + (1 − A_{s,t−1}) · min(h^max, p_s · X_t · accélérateur + q_s · Σ_{s'} W_{s,s'} U_{s',t−1}). U est le **taux d'usage** : sièges achetés / population en t − 1. C'est sur lui que joue l'imitation, et non sur la part éveillée : un client éveillé qui n'achète pas ne convainc personne. X vaut x_0 tant qu'aucune marque n'existe sur Codeq, puis 1 + Hill(publicité de l'industrie). La matrice W du registre est donnée par influenceur (lignes) ; W_{s,s'} se lit donc `valeur[s'][s]`. Les bornes de q passent à [1, 4] (sur le taux d'usage, plus petit que la part éveillée) ; scénario de test : q = 3, p = 0,05 / 0,03 / 0,02 (Pionniers, Startups, Équipes d'entreprise).
+
+**V0 sans offre.** En période 0, Codeq n'a pas de marque : V0 est calibré sur une **offre de référence**, une marque à l'idéal du segment, au prix idéal, connue de tous, présente dans tous les canaux, avec l'inertie γ du segment. Cette offre atteint la pénétration de référence (`m05.penetration_reference`) parmi les clients éveillés. L'ancrage ne dépend donc ni des marques lancées, ni de leur date.
+
+**Mesures (scénario de test).**
+
+| Expérience | Résultat |
+|---|---|
+| Aucune marque | éveil lent (< 0,3 en 6 tours), aucune vente |
+| Lancements aux tours 2 et 3 | ventes en milliers de sièges : 0, 0, 2, 16, 50, 110, 195, 257, 301, 338 ; hausse annuelle maximale au tour 6 |
+| Même chose, prix × 1,5 | hausse maximale au tour 7 |
+| Ordre d'adoption | Pionniers éveillés à 50 % vers le tour 6, Startups vers le tour 7, Équipes d'entreprise ensuite |
+| Clone tardif sur Pionniers | entrée au tour 3 : 9 à 11 % de part ; au tour 6 : 1,2 à 1,4 % |
+| Entrée sur Équipes d'entreprise (segment mal servi) | au tour 3 : 6,6 % puis 16,5 % de part à 3 ans ; au tour 6 : 0,5 ; 2,4 ; 5,7 ; 9,5 % ; environ 157 000 sièges cumulés perdus |
+
+Le critère d'acceptation d'E10 est atteint : la courbe de diffusion est en S, et l'entrée tardive est possible mais plus coûteuse (moins de part au même âge, ventes cumulées perdues).
 
 ## Références
 

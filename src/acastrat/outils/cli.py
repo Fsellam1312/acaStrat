@@ -13,6 +13,8 @@ Dossier de décisions : `DOSSIER/periode-<t>/<entreprise>.yaml` (par exemple `pe
 Une entreprise sans fichier reçoit le jeu par défaut (reconduction). Les actions de l'enseignant
 d'une période (prêts…) sont dans `DOSSIER/periode-<t>/console.yaml` (liste), par exemple :
 `- {type: pret, entreprise: F2, montant: 5000000, taux: 0.08, duree: 3}`.
+Les événements M10 annoncés par l'enseignant s'y ajoutent, par exemple :
+`- {type: evenement, code: EV-REG, marche: dialoq, attribut: securite, seuil: 6, periode_effet: 4}`.
 Le journal des équipes (prévisions de la période, M11 §4.5) est dans `DOSSIER/periode-<t>/journal.yaml` :
 `F1: {previsions: [{indicateur: ventes, marque: F1-D-01, valeur: 250000, intervalle: [200000, 300000]}]}`.
 

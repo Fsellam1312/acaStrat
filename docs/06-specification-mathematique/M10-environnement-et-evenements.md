@@ -1,6 +1,6 @@
 # M10 — Environnement, évolution des besoins et événements
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture de l'incrément E10 en §10 (journal D28, à valider).
 > Décisions amont : journal Q10 (rythme rapide mais borné), Q12 (événements annoncés + console, préavis d'au moins un tour pour les chocs structurels), Q24 (euro) ; GDD §2 et §9.
 > Équivalent Markstrat : inflation et PNB stables, contrôle des prix possible, dérive graduelle des points idéaux (influencée aussi par les actions des concurrents), taxe carbone annoncée 1 à 2 ans à l'avance.
 
@@ -164,6 +164,30 @@ Position : **étape 1** de chaque période (ordre canonique : `05-graphe-causal.
 | Tendances des besoins | Indirectement : tableaux d'évolution des études (E5, E6) |
 | Prix de référence | Indirectement : analyse conjointe, prix moyens publics, coach |
 | Paramètres internes (v, υ, α_ref…) | **Non** (console enseignant) |
+
+
+## 10. Précisions de lecture (incrément E10)
+
+Choix d'implémentation qui complètent la fiche (journal D28, à valider).
+
+**Événements.** Un événement vient du scénario (`m10.evenements_programmes`, contrôlé au chargement) ou de la console (action `{type: evenement, code, …}` de la période). Il est normalisé (identifiant `EV{t}-S{i}` ou `EV{t}-C{i}`, libellé, période d'annonce, période d'effet, paramètres) et contrôlé : code connu, clés admises, bornes, préavis. Un préavis insuffisant est refusé avec un message (« préavis insuffisant »). Les événements annoncés sont rangés dans la liste **publique** `env.evenements` ; leurs effets en sont tous dérivés par des fonctions pures (croissance du PIB, multiplicateurs de coûts, saut du gratuit, hausse de prix maximale, accélérateur Codeq, générations de GPU, réglementations). Le rejeu d'une période est donc exact. Une annonce de la console à la période t est prise en compte dès le contrôle des décisions de t (contrôle des prix, coûts de la force commerciale).
+
+| Code | Préavis minimal | Effet par défaut | Paramètres |
+|---|---|---|---|
+| EV-REG | 1 tour | annonce + 2 | marché, attribut réglementé, seuil, segments du périmètre, sanction exclusion ou amende (taux 5 à 30 %) |
+| EV-GPU | 1 | annonce + 1 | saut du prix du calcul (bornes de `m10.saut_generation_gpu`) |
+| EV-FREE | 1 | annonce + 1 | saut de l'attrait du gratuit (≤ 0,15), segments |
+| EV-MACRO | 1 | annonce + 1 | croissances du PIB prévues (1 à 3 périodes, bornes de `m10.croissance_pib`) |
+| EV-INCIDENT | 0 | annonce | marché, attributs (réglementés et prudence), saut d'idéal (≤ 0,3), hausse d'importance (≤ 10 %), segments |
+| EV-COST | 0 si ≤ 5 %, sinon 1 | annonce + préavis | catégorie (médias, force commerciale), variation (±20 %) |
+| EV-PRIX | 1 | annonce + 1 | hausse maximale, durée (≤ 3), marchés |
+| EV-CODEQ | 0 | annonce | hausse de l'éveil spontané (≤ +100 %), pendant la seule période d'effet |
+
+**Dérive des besoins.** z̄_{s,k,t} = clip(z̄_{s,k,t−1} + v_{s,k} + Ψ_{s,k,t} + saut d'incident, 1, 7). Tendances v du scénario (`m10.tendances_ideaux`, |v| ≤ `m10.derive_ideaux_max`). Ψ pondère chaque marque par sa part du segment × sa pression publicitaire (adstock total) en t − 1, et porte sur l'écart entre ses **perceptions** et l'idéal ; |Ψ| ≤ Ψ^max. Importances : tendance (`m10.tendances_importances`), hausse multiplicative d'un incident, puis renormalisation à leur somme précédente.
+
+**Réglementation.** Une marque sous le seuil d'une réglementation en vigueur est **exclue** du périmètre par une couverture nulle dans ses segments (sanction « exclusion »), ou paie une **amende** égale au taux × son CA réalisé dans le périmètre, imputée en charges exceptionnelles (sanction « amende »). La liste publique des marques non conformes est tenue par M06 (§4.7).
+
+**Mesures (scénario de test).** Une génération de GPU annoncée au tour 1 pour le tour 3 baisse le prix du calcul de 35 % au tour 3 exactement ; une prévision conjoncturelle de −3 points réduit davantage le potentiel des PME et des grands comptes que celui du grand public ; une réglementation « sécurité ≥ 6 » annule au tour d'effet les ventes des marques non conformes auprès des PME et des grands comptes, sans toucher les autres segments ni les marques conformes.
 
 ## Références
 

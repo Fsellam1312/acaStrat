@@ -1,6 +1,6 @@
 # M12 — Bots concurrents (entreprises virtuelles)
 
-> Statut : **v0.2** (2026-12-15) : précisions de lecture de l'incrément E9 en §10 (journal D27, à valider).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture des incréments E9 en §10 (journal D27) et E10 en §11 (journal D28, à valider).
 > Décisions amont : journal Q19 (5 entreprises, 4 à 6 configurables, bots pour les places libres), principe « les bots utilisent exactement les mêmes études que les humains » (`00-analyse-critique.md` §5 et §7, points 3 et 13), plan de développement (incrément E9 et chasse aux exploits) ; M11 §3.3 (ensemble d'information 𝓘_{f,t}).
 > Équivalent Markstrat : entreprises gérées par l'ordinateur quand le nombre d'équipes est inférieur au nombre d'entreprises. **Différences** :
 > - les bots suivent des **archétypes stratégiques** explicites ;
@@ -325,6 +325,32 @@ Choix d'implémentation qui complètent la fiche (journal D27).
 | Hiérarchie (niveaux, 60 parties) | Normal > Facile 73 à 77 % ; Expert > Facile 72 à 78 % ; **Expert > Normal 46 à 50 %** |
 
 Les deux derniers points sont **sous la cible** : l'Expert ne bat pas encore le Normal (cible 60 à 80 %), le Spécialiste et le Volume sortent parfois de leur bande de prix, et le Prospecteur gagne peu (son avantage, l'anticipation et l'entrée sur Codeq, n'existe pas dans le scénario de test). Ce sont des cibles de calibration de la phase 2 (`10-protocole-calibration.md`, étape 9), à mesurer sur le scénario de référence.
+
+
+## 11. Précisions de lecture (incrément E10)
+
+Choix d'implémentation qui complètent la fiche (journal D28, à valider).
+
+**Entrée sur Codeq.** Tant qu'il n'est pas sur Codeq, un bot achète la prévision E14 de Codeq à chaque période. Quand la règle de son archétype est remplie, il achète E5 (besoins des segments), crée le projet le tour suivant sur le segment visé (spécification : idéal estimé, inflexion de l'archétype, seuils réglementaires annoncés) et lance la marque à l'achèvement du projet (`{F}-C-01`, nom « {F} Code »).
+
+| Archétype | Règle d'entrée (registre `m12.archetypes.*.entree_codeq`) | Segment visé |
+|---|---|---|
+| Prospecteur | dès le tour 1 ; projet financé dès sa création (9 M€ indexés, au plus 60 % du budget) : lancement au tour 3 | croissance prévue la plus forte |
+| Défenseur | Codeq ≥ 20 % de la valeur des deux marchés, ou projet décidé pour un lancement au tour 5 au plus tard | plus grand potentiel (E14) |
+| Suiveur | Codeq ≥ 30 000 sièges et une marque concurrente vend sur Codeq pour une entreprise à contribution positive | segment de la marque leader |
+| Volume | Codeq ≥ 60 000 sièges | Startups |
+| Spécialiste | dès le tour 3 | Équipes d'entreprise |
+| Réactif | au hasard de sa graine (25 % par tour) dès le tour 4 | au hasard |
+
+L'entrée est reportée si trois périodes de plafond R&D (45 % du budget) ne couvrent pas 9 M€ : un bot dont le budget est trop faible n'engage pas un projet qu'il ne peut pas financer. Le financement d'un projet en cours repart de la **dernière** estimation (ou faisabilité) lue dans ses rapports, moins ce qui a été dépensé depuis, au plus le plafond de la période ; la conformité budgétaire **réduit** ce financement au lieu de l'annuler.
+
+**Lancement.** Prix : prix de référence des concurrents du segment ; sur un marché à moins de trois marques concurrentes, il est mélangé au prix moyen public des autres marchés (poids des concurrents manquants), sans quoi deux bots aux prix relatifs supérieurs à 1 se relancent sans fin ; plancher : coût estimé (intensité du projet × coût par UC de ses marques) couvert dans le canal le moins rémunérateur, plus 10 %. Capacité : 50 % du potentiel E14 du segment visé, divisé par le nombre de marques présentes plus une. Publicité : poids moyen des marques de l'entreprise, sans lissage la première année. Habitudes d'achat inconnues : répartition uniforme entre canaux.
+
+**Conformité réglementaire.** Normal et Expert retiennent une réglementation dès son annonce ; le Facile seulement quand elle s'applique à la période décidée. Un projet en cours dont la spécification est sous le seuil est abandonné. Une marque dont les caractéristiques (après la modification de la période) sont sous le seuil reçoit un projet conforme, **financé dès sa création** (`m12.budget_conformite` : 1 M€ sur Dialoq, 6 M€ sur Codeq, indexés) : le préavis de deux tours ne laisse pas le temps d'attendre une estimation. Mesure : sur 4 graines, les marques des bots Normal et Expert sont toutes conformes à la date d'effet ; celles du Facile ne le sont qu'un tour plus tard.
+
+**Événements.** Le bot lit les événements dans les actualités : génération de GPU annoncée (achat de parc reporté), hausse des coûts commerciaux (engagements), contrôle des prix (hausse bornée).
+
+**Mesures (4 bots Normal, 10 tours).** Le Prospecteur lance au tour 3 et ses ventes suivent une courbe en S (2 000 sièges au tour 4, 288 000 au tour 10) ; le Défenseur lance au tour 5 ; le Volume décide d'entrer au tour 8 ; le Spécialiste, au budget trop faible, reporte. Aucun rejet, aucune coupe.
 
 ## Références
 

@@ -19,6 +19,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..decisions.schema import _degeler
 from ..etat.visibilite import EXACT_DECLARE
 from ..rejeu import decisions_reconduites, decisions_reelles, rejouer
 from ..vues import VueEquipe, vue_privee, vue_publique
@@ -76,6 +77,11 @@ def actualites(h: m09.Historique, periode: int) -> dict[str, Any]:
             "inflation": env.inflation, "ipc": env.ipc, "ipc_suivant": env.ipc_suivant,
             "croissance_pib": env.croissance_pib, "prix_calcul": dict(env.prix_calcul),
             "prix_calcul_suivant": dict(env.prix_calcul_suivant),
+            "croissance_pib_suivante": env.croissance_pib_suivante,
+            # événements annoncés jusqu'à cette période (M10 §4.6), en vigueur ou à venir
+            "evenements": [_degeler(e) for e in env.evenements],
+            # réglementations annoncées : marques actives sous le seuil (M06 §4.7)
+            "non_conformes": {r: list(m) for r, m in port.non_conformes.items()},
         },
         "marches": marches,
         "entreprises": [
@@ -168,7 +174,7 @@ class Rejeux:
         self.h, self.periode = h, periode
         self.precedent, self.etat = h.etats[periode - 1], h.etats[periode]
         self.reel = decisions_reelles(self.etat)
-        self.ref = decisions_reconduites(self.precedent)
+        self.ref = decisions_reconduites(self.precedent, h.registre.valeur("m03.part_recherche_max"))
         self.entreprises = sorted(self.reel)
         self._cache: dict[Any, Any] = {}
         self.nombre = 0
@@ -548,6 +554,23 @@ def _regles(vue: VueEquipe, registre: Any) -> list[dict[str, Any]]:
         messages.append(_message("CO-GPU", "attention", "D2",
                                  "Une nouvelle génération de GPU est annoncée : le parc acheté maintenant sera d'ancienne génération dans un an.",
                                  "actualités : environnement"))
+
+    # CO-REG : réglementation annoncée, pas encore en vigueur, et marque de l'équipe sous le seuil.
+    miennes = {m["marque"]: m for marche in act["marches"].values() for m in marche["marques"]
+               if m["entreprise"] == vue.entreprise}
+    for e in env.get("evenements", []):
+        if e["code"] != "EV-REG" or e["periode_effet"] <= t:
+            continue
+        for b in env["non_conformes"].get(e["id"], []):
+            if b in miennes:
+                delai = e["periode_effet"] - t
+                nom_attr = registre.monde["marches"][e["marche"]]["attributs"][e["attribut"]]["nom"]
+                messages.append(_message(
+                    "CO-REG", "alerte" if delai <= 1 else "attention", "F1",
+                    f"La réglementation entre en vigueur au tour {e['periode_effet']} ({nom_attr} ≥ {e['seuil']:g} "
+                    f"sur {e['marche'].capitalize()}). La marque {miennes[b]['nom']} n'est pas conforme. "
+                    "Un projet R&D peut-il aboutir à temps ?",
+                    "actualités : environnement ; R&D", miennes[b]["valeur"]))
 
     # CO-PERTE : contribution après marketing négative deux périodes de suite.
     n = int(seuils["periodes_perte"])

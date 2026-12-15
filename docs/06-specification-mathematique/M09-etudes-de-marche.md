@@ -1,6 +1,6 @@
 # M09 — Études de marché et asymétrie d'information
 
-> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E8 en §10 (journal D26).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture des incréments E8 en §10 (journal D26) et E10 en §11 (journal D28, à valider).
 > Décisions amont : journal Q23 (14 types + faisabilité et estimation R&D + coach), principe « chaque étude est une procédure statistique sur la population simulée » (`00-analyse-critique.md` §5) ; GDD §8.
 > Équivalent Markstrat : catalogue de 14 études (enquête consommateurs, panels, échelles sémantiques, MDS, analyse conjointe, veilles concurrentielles, reporting médias, funnel, benchmark, expérimentations, prévision). **Différence** : ici, chaque résultat est **réellement estimé** à partir d'un échantillon tiré de la population du moteur. Erreurs, biais et intervalles de confiance émergent de la procédure.
 
@@ -217,6 +217,11 @@ Choix d'implémentation qui complètent la fiche (journal D26).
 - **E14** : projection de M05 à t + 1 et t + 5 avec l'environnement figé ; sur Codeq, biais d'optimisme b (1 − notoriété moyenne).
 
 **Reporté.** La console « valeur vraie / valeur estimée » est reportée au tableau de bord enseignant. Une étude « sans objet » est encore facturée par M08.
+
+
+## 11. Précisions de lecture (incrément E10)
+
+Journal D28, à valider. Sur un marché **sans marque** (Codeq avant les lancements), il n'y a ni perception, ni achat, ni distribution à mesurer : E1 à E4 et E6 à E13 sont sans objet. **E5 mesure les seuls besoins** : idéaux et importances déclarées des segments, avec leur évolution, tirés de la même population d'archétypes que M01 (`terrain_des_besoins`) ; les tableaux de perceptions sont vides. E11 (benchmark) et E14 (prévision, biaisée sur Codeq) restent disponibles. Une équipe peut ainsi préparer son entrée : prévoir la taille (E14), connaître les besoins (E5), puis concevoir son projet R&D.
 
 ## Références
 

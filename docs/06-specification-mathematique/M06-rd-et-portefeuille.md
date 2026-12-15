@@ -1,6 +1,6 @@
 # M06 — R&D (versions de modèle) et portefeuille de marques
 
-> Statut : **v0.2** (2026-12-14) : précisions de lecture de l'incrément E6 en §4.8 (journal D24).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture des incréments E6 en §4.8 (journal D24) et E10 en §4.9 (journal D28, à valider).
 > Décisions amont : journal Q6a, Q6b, Q19, Q20, Q23 (faisabilité et estimation immédiate), T2, T3 ; GDD §3–§4 et §7.
 > Équivalent Markstrat : projets R&D (caractéristiques, coût de base, budget requis caché, achèvement, étude de faisabilité, requête en ligne) et opérations de portefeuille (maintenir, modifier, lancer, retirer). **Transposition quasi directe.**
 
@@ -153,6 +153,10 @@ Choix d'implémentation qui complètent les équations ci-dessus (journal D24).
 - Retrait : les clients fidèles passent en non-achat (M01) ; le coût de retrait (C^ret × CA de la marque en t − 1) est une charge exceptionnelle de la division dans la période du retrait ; les commerciaux de la marque qui ne sont pas réaffectés comptent comme départs (M04).
 
 **Reporté.** Le statut de conformité réglementaire (§4.7) arrive avec les événements de M10 (incrément E10), qui publient les seuils.
+
+### 4.9 Précisions de lecture (incrément E10)
+
+Journal D28, à valider. Pour chaque réglementation annoncée (M10), M06 publie la liste des marques actives de son marché dont l'attribut réglementé est sous le seuil (`portefeuille.non_conformes`, public), recalculée après les opérations de portefeuille de chaque période. M01 en tire l'exclusion du périmètre quand la réglementation est en vigueur ; M08 en tire l'amende. Une marque se met en conformité par une **modification** fondée sur un projet achevé dont la spécification respecte le seuil.
 
 ## 5. Paramètres
 

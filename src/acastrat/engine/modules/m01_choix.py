@@ -402,6 +402,20 @@ class DonneesMarche:
     couverture: Mapping[str, Mapping[str, float]]
     reussite_client: frozenset[str]
     ecart_promesse: Mapping[str, float]
+    # segment -> marques exclues (réglementation en vigueur, sanction « exclusion », M10 §4.5)
+    exclusions: Mapping[str, frozenset[str]] = dataclasses.field(default_factory=dict)
+
+
+def exclusions_reglementaires(env: Any, portefeuille: Any, periode: int) -> dict[str, frozenset[str]]:
+    """Marques non conformes à une réglementation en vigueur : hors de l'ensemble de considération des
+    segments du périmètre (elles ne sont plus achetables), M10 §4.5 (a)."""
+    sortie: dict[str, frozenset[str]] = {}
+    for e in getattr(env, "evenements", ()):
+        if e["code"] == "EV-REG" and e["sanction"] == "exclusion" and periode >= e["periode_effet"]:
+            exclues = frozenset(portefeuille.non_conformes.get(e["id"], ()))
+            for s in e["segments"]:
+                sortie[s] = sortie.get(s, frozenset()) | exclues
+    return {s: v for s, v in sortie.items() if v}
 
 
 def preparer_segment(d: DonneesMarche, marche: str, segment: str, v0: float) -> tuple[Archetypes, Offre, ParametresSegment]:
@@ -413,9 +427,33 @@ def preparer_segment(d: DonneesMarche, marche: str, segment: str, v0: float) -> 
         registre, d.marques_par_marche[marche], segment, p.preferences_canaux, attributs, d.perceptions, d.prix,
         d.notoriete, d.activation, d.couverture, d.reussite_client, d.ecart_promesse,
     )
+    exclues = d.exclusions.get(segment)
+    if exclues:
+        garde = np.array([0.0 if b in exclues else 1.0 for b in offre.marques])
+        offre = dataclasses.replace(offre, couverture=offre.couverture * garde[:, None])
     n = int(registre.valeur("m01.n_archetypes"))
     pop = tirer_population(d.graines, marche, segment, n, len(attributs))
     return archetypes(pop, p), offre, p
+
+
+def v0_offre_reference(registre: Registre, graines: Graines, env: Any, marche: str, segment: str, penetration: float) -> float:
+    """V0 d'un segment sans offre en période 0 (marché émergent) : calibré pour qu'une **offre de référence**
+    (une marque à l'idéal moyen du segment, au prix idéal, connue de tous et présente dans tous les canaux)
+    atteigne la pénétration cible parmi les clients éveillés (M05 §4.2, journal D28)."""
+    attributs = attributs_du_marche(registre, marche)
+    p = parametres_segment(registre, env, marche, segment, 0.0, {"activation": False})
+    offre = Offre(
+        marques=("reference",),
+        perceptions=p.ideal[None, :].copy(),
+        prix_effectif=np.array([p.prix_ideal]),
+        notoriete=np.ones(1),
+        couverture=np.ones((1, len(canaux(registre)))),
+        activation=np.zeros(1),
+        inertie=np.array([float(par_segment(registre, "m01.gamma_inertie", segment))]),
+    )
+    pop = tirer_population(graines, marche, segment, int(registre.valeur("m01.n_archetypes")), len(attributs))
+    v0, _ = calibrer_v0(archetypes(pop, p), offre, p, penetration)
+    return v0
 
 
 def _segments_actifs(d: DonneesMarche, marche: str) -> list[str]:
@@ -532,6 +570,7 @@ def donnees_depuis_contexte(ctx: Contexte) -> DonneesMarche:
         couverture=distribution.couverture,
         reussite_client=frozenset(i["marque"] for f in formulaires for i in f["initiatives"] if i["type"] == "reussite_client"),
         ecart_promesse=prec_perceptions.ecart_promesse if prec_perceptions is not None else {},
+        exclusions=exclusions_reglementaires(env, portefeuille, ctx.periode),
     )
 
 
@@ -567,4 +606,5 @@ def donnees_depuis_etat(etat: Any, registre: Registre, graines: Graines) -> Donn
         couverture=etat.sous_etat("distribution").couverture,
         reussite_client=frozenset(i["marque"] for f in formulaires for i in f["initiatives"] if i["type"] == "reussite_client"),
         ecart_promesse=etat.sous_etat("perceptions").ecart_promesse,
+        exclusions=exclusions_reglementaires(etat.sous_etat("env"), portefeuille, etat.periode),
     )

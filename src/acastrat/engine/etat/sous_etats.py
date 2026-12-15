@@ -60,6 +60,9 @@ class EtatEnvironnement:
     prix_ideal: Mapping[str, float] = champ(CONSOLE)  # segment -> p̂ (€ / siège-année)
     prix_calcul: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # cloud, parc, opex (€ / UC), période t
     prix_calcul_suivant: Mapping[str, float] = champ(PUBLIC, default_factory=dict)  # mêmes prix en t+1 (annoncés)
+    # événements annoncés jusqu'en t (M10 §4.6), avec leurs paramètres : publics dès l'annonce
+    evenements: tuple[Mapping[str, Any], ...] = champ(PUBLIC, default=())
+    croissance_pib_suivante: float | None = champ(PUBLIC, default=None)  # prévision des économistes pour t+1
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,6 +124,8 @@ class EtatPortefeuille:
     achevements: Mapping[str, Mapping[str, Any]] = champ(CONSOLE, default_factory=dict)
     # marque retirée dans la période -> coût de retrait (centimes)
     couts_retrait: Mapping[str, int] = champ(PRIVE, default_factory=dict)
+    # réglementation annoncée -> marques actives sous le seuil (M06 §4.7), évalué après les opérations
+    non_conformes: Mapping[str, tuple[str, ...]] = champ(PUBLIC, default_factory=dict)
 
     def projet(self, ident: str) -> Projet | None:
         return next((p for p in self.projets if p.id == ident), None)
