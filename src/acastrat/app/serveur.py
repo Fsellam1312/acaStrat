@@ -14,19 +14,25 @@ import asyncio
 import contextlib
 import dataclasses
 import json
-import socket
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..engine.registre import chemin_registre_par_defaut
+from . import salle
 from .base import Base
+from .salle import adresses_locales
 from .securite import (
     LimiteTentatives,
     empreinte_code,
@@ -44,6 +50,13 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PING_FLUX = 15.0  # secondes entre deux commentaires de maintien du flux
 ENTETE_ECRITURE = "x-acastrat"
 STATIQUE = Path(__file__).parent / "static"
+PAGE_TEST = """<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>acaStrat : test du réseau</title></head>
+<body style="font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f0fdf4;color:#14532d">
+<main style="text-align:center;padding:2rem"><div style="font-size:4rem">✓</div>
+<h1 style="font-size:1.5rem">Cet appareil atteint le serveur acaStrat.</h1>
+<p>Le réseau laisse passer les équipes ({ip}). L'enseignant le voit sur sa console.</p>
+<p><a href="/" style="color:#166534">Ouvrir acaStrat</a></p></main></body></html>"""
 
 
 @dataclasses.dataclass
@@ -95,22 +108,6 @@ def telechargement(contenu: bytes, nom: str, type_: str) -> Response:
     return Response(contenu, media_type=type_, headers={"Content-Disposition": f'attachment; filename="{nom}"', "Cache-Control": "no-store"})
 
 
-def adresses_locales() -> list[str]:
-    """Adresses IPv4 du poste sur le réseau local (pour les équipes)."""
-    adresses = set()
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("192.0.2.1", 9))  # aucune donnée envoyée : choisit l'interface de sortie
-            adresses.add(s.getsockname()[0])
-    except OSError:
-        pass
-    try:
-        adresses |= {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
-    except OSError:
-        pass
-    return sorted(a for a in adresses if not a.startswith("127."))
-
-
 def creer_app(config: Config | None = None, executeur: Executor | None = None) -> FastAPI:
     config = config or Config()
     registre_texte = Path(config.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
@@ -133,6 +130,7 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
         app.state.service.reprise()
         app.state.secret = base.parametre("secret")
         app.state.limite = LimiteTentatives()
+        app.state.presence = salle.Presence()
         try:
             yield
         finally:
@@ -156,6 +154,9 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
     def cookie(reponse: Response, nom: str, valeur: str) -> None:
         reponse.set_cookie(nom, valeur, httponly=True, samesite="strict", max_age=60 * 60 * 24 * 30)
 
+    def client(request: Request) -> str:
+        return request.client.host if request.client else "?"
+
     # -- équipe ---------------------------------------------------------------------------------
     def equipe(request: Request) -> tuple[Any, str, str]:
         charge = verifier(request.app.state.secret, request.cookies.get(COOKIE_EQUIPE))
@@ -166,6 +167,7 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
         e = svc.base.equipe(charge["s"], charge["f"]) if s is not None else None
         if s is None or not s["active"] or e is None or empreinte_code(e["code"]) != charge["c"]:
             raise HTTPException(401, "session terminée ou code renouvelé : reconnectez-vous")
+        request.app.state.presence.vu(client(request), charge["f"])
         return s, charge["f"], charge.get("p") or ""
 
     @app.post("/api/v1/equipe/connexion", dependencies=[Depends(ecriture)])
@@ -283,6 +285,27 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
         port = request.url.port or 80
         etat["adresses"] = [f"http://{a}:{port}/" for a in adresses_locales()]
         return etat
+
+    def salle_console(request: Request) -> dict[str, Any]:
+        port = request.url.port or 80
+        svc = service(request)
+        adresses = [{"url": f"http://{a}:{port}/", "ip": a, "nature": salle.nature_adresse(a), "qr": salle.qr_svg(f"http://{a}:{port}/")}
+                    for a in adresses_locales()]
+        flux_equipes = sum(1 for abonne in svc.abonnes.values() if abonne is not None)
+        return {"port": port, "adresses": adresses, "test": [f"http://{a['ip']}:{port}/test" for a in adresses],
+                "presence": request.app.state.presence.resume(flux_equipes), "pare_feu": request.app.state.pare_feu(port)}
+
+    app.state.pare_feu = salle.etat_pare_feu
+    app.state.creer_regle = salle.creer_regle
+
+    @app.get("/api/v1/console/salle", dependencies=console)
+    async def salle_etat(request: Request) -> dict[str, Any]:
+        return await asyncio.to_thread(salle_console, request)
+
+    @app.post("/api/v1/console/salle/pare-feu", dependencies=console_ecriture)
+    async def salle_pare_feu(request: Request) -> dict[str, Any]:
+        etat = await asyncio.to_thread(request.app.state.creer_regle, request.url.port or 80)
+        return {**(await asyncio.to_thread(salle_console, request)), "pare_feu": etat}
 
     @app.get("/api/v1/console/scenarios/{nom}", dependencies=console)
     async def scenario(nom: str, request: Request) -> dict[str, Any]:
@@ -405,16 +428,26 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
 
     # -- interface ---------------------------------------------------------------------------------
     @app.get("/ping")
-    async def ping() -> dict[str, str]:
+    async def ping(request: Request) -> dict[str, str]:
+        request.app.state.presence.vu(client(request))
         return {"acastrat": "ok"}
+
+    @app.get("/test", include_in_schema=False)
+    async def test_reseau(request: Request) -> HTMLResponse:
+        """Page à ouvrir depuis un téléphone : si elle s'affiche, le réseau laisse passer les équipes."""
+        ip = client(request)
+        if request.app.state.presence.ping(ip, request.headers.get("user-agent", "")):
+            service(request).notifier("salle")
+        return HTMLResponse(PAGE_TEST.replace("{ip}", ip), headers={"Cache-Control": "no-store"})
 
     if (STATIQUE / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=STATIQUE / "assets"), name="assets")
 
     @app.get("/{chemin:path}", include_in_schema=False)
-    async def interface(chemin: str) -> Any:
+    async def interface(chemin: str, request: Request) -> Any:
         if chemin.startswith("api/"):
             raise HTTPException(404, "route inconnue")
+        request.app.state.presence.vu(client(request))
         index = STATIQUE / "index.html"
         if not index.is_file():
             return JSONResponse({"detail": "interface non compilée (web/ : npm run build)"}, status_code=503)

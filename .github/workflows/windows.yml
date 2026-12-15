@@ -1,0 +1,64 @@
+# Construit l'exécutable Windows (PyInstaller, mode dossier, ADR-007) et le contrôle sur une machine Windows :
+# une période complète jouée depuis les sources puis depuis l'exécutable, avec la même empreinte d'état.
+name: Exécutable Windows
+
+on:
+  push:
+    branches: [conception, main]
+    paths:
+      - "src/**"
+      - "scenarios/**"
+      - "docs/07-registre-parametres.yaml"
+      - "tools/windows/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Python et dépendances (versions verrouillées)
+        run: |
+          uv python install 3.13
+          uv sync --locked --group paquet
+
+      - name: Tests du lanceur et de la salle
+        run: uv run pytest -q -p no:cacheprovider tests/test_lanceur.py tests/test_salle.py
+
+      - name: Contrôle depuis les sources
+        run: uv run acastrat-lanceur --verifier --port 8100 | Tee-Object -FilePath source.txt
+
+      - name: Construction de l'exécutable
+        run: uv run --group paquet pyinstaller --noconfirm tools/windows/acaStrat.spec
+
+      - name: Contrôle de l'exécutable
+        run: .\dist\acaStrat\acaStrat.exe --verifier --port 8200 | Tee-Object -FilePath exe.txt
+
+      - name: Même empreinte d'état depuis les sources et depuis l'exécutable
+        run: |
+          $source = (Select-String -Path source.txt -Pattern 'EMPREINTE=(\w+)').Matches[0].Groups[1].Value
+          $exe = (Select-String -Path exe.txt -Pattern 'EMPREINTE=(\w+)').Matches[0].Groups[1].Value
+          "Empreinte de la période 1 (Windows) : sources $source ; exécutable $exe" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if (-not $source -or $source -ne $exe) { throw "empreintes différentes" }
+
+      - name: Dossier à distribuer
+        run: Copy-Item tools/windows/LISEZMOI.txt dist/acaStrat/LISEZMOI.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acaStrat-windows
+          path: dist/acaStrat
+          retention-days: 30

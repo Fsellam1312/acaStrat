@@ -1,0 +1,30 @@
+acaStrat — poste de l'enseignant (Windows)
+==========================================
+
+Installation
+  1. Décompressez le dossier acaStrat où vous voulez (par exemple dans Documents). Ne lancez pas
+     l'application depuis l'archive ZIP elle-même.
+  2. Double-cliquez sur acaStrat.exe.
+     Au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » :
+     cliquez sur « Informations complémentaires », puis « Exécuter quand même » (l'exécutable n'est pas
+     signé : une signature de code est payante).
+  3. Si Windows demande d'autoriser acaStrat sur le réseau, cochez les réseaux privés ET publics
+     (un Wi-Fi d'établissement est souvent classé « public »), puis « Autoriser ».
+
+Pendant la séance
+  - Une fenêtre de texte s'ouvre : laissez-la ouverte pendant toute la partie. La fermer arrête le serveur.
+  - La console s'ouvre dans votre navigateur. Choisissez un mot de passe au premier lancement.
+  - Onglet « Salle et réseau » : adresse et QR code à projeter, autorisation du pare-feu en un clic,
+    test du réseau depuis un téléphone. Faites ce test AVANT l'arrivée des étudiants.
+  - La partie est enregistrée en continu dans Documents\acaStrat (base de données et sauvegardes) et
+    reprend automatiquement au lancement suivant, même après une coupure de courant.
+
+Le test du réseau échoue ?
+  Le Wi-Fi isole probablement les appareils entre eux (fréquent sur les réseaux d'établissement ou
+  « invités »). Solutions : un routeur de voyage (le plus fiable), le point d'accès mobile de Windows
+  (environ 8 appareils), ou le Wi-Fi de l'établissement après accord du service informatique.
+
+Options (pour les utilisateurs avancés, dans une invite de commandes)
+  acaStrat.exe --port 8080           autre port
+  acaStrat.exe --donnees D:\partie   autre dossier de données
+  acaStrat.exe --verifier            joue une période de contrôle, sans navigateur, puis s'arrête

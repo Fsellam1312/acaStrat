@@ -6,6 +6,7 @@ import { useFlux } from "../flux";
 import { Actions } from "./Actions";
 import { Exports, Sauvegardes } from "./Exports";
 import { Interne } from "./Interne";
+import { Salle } from "./Salle";
 
 type Acces = { mot_de_passe_defini: boolean; connecte: boolean };
 type EtatConsole = {
@@ -62,8 +63,8 @@ function Authentification({ premiere }: { premiere: boolean }) {
   );
 }
 
-type Vue = "partie" | "actions" | "interne" | "exports";
-const VUES: [Vue, string][] = [["partie", "Partie"], ["actions", "Événements et prêts"], ["interne", "Résultats internes"], ["exports", "Exports et sauvegardes"]];
+type Vue = "partie" | "salle" | "actions" | "interne" | "exports";
+const VUES: [Vue, string][] = [["partie", "Partie"], ["salle", "Salle et réseau"], ["actions", "Événements et prêts"], ["interne", "Résultats internes"], ["exports", "Exports et sauvegardes"]];
 
 function Tableau() {
   const connecte = useFlux("console");
@@ -102,6 +103,7 @@ function Tableau() {
                 <button className="bouton-secondaire" onClick={() => setNouvelle(true)}>Nouvelle session…</button>
               </>
             )}
+            {vue === "salle" && <Salle equipes={etat.data.equipes} />}
             {vue === "actions" && <Actions />}
             {vue === "interne" && <Interne derniere={derniereSimulee(s)} />}
             {vue === "exports" && <Exports entreprises={Object.keys(s.places)} simulee={derniereSimulee(s) >= 1} />}
@@ -109,6 +111,7 @@ function Tableau() {
         ) : (
           <>
             <NouvelleSession scenarios={etat.data.scenarios} annuler={s ? () => setNouvelle(false) : undefined} fin={() => setNouvelle(false)} />
+            {!s && <Salle />}
             {!s && <Sauvegardes />}
           </>
         )}
