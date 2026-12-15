@@ -88,3 +88,32 @@ def test_journal_et_sorties_d_equipe(tmp_path):
     manifeste = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
     assert "F2" in manifeste["journal"]["1"]
     assert "F2" not in manifeste["decisions"].get("1", {})  # le journal n'est pas un jeu de décisions
+
+
+def test_simuler_avec_bots_puis_rejouer(tmp_path, capsys):
+    """Les décisions des bots sont écrites dans le manifeste : le rejeu n'appelle pas les bots."""
+    sortie = _simuler(tmp_path, "--bots", "F2=volume:normal,F3=defenseur:expert,F4=aleatoire:3")
+    manifeste = json.loads((sortie / "manifeste.json").read_text(encoding="utf-8"))
+    assert manifeste["bots"] == {"F2": "Volume/Normal", "F3": "Défenseur/Expert", "F4": "aleatoire:3"}
+    assert set(manifeste["decisions"]["1"]) == {"F2", "F3", "F4"}
+    raisonnement = (sortie / "console" / "bots" / "F3.md").read_text(encoding="utf-8")
+    assert "## Décisions pour la période 3" in raisonnement
+    assert not (sortie / "equipes" / "F3" / "bots").exists()  # le raisonnement reste en console
+    capsys.readouterr()
+    assert main(["rejouer", "--manifeste", str(sortie)]) == 0
+    assert "Rejeu identique" in capsys.readouterr().out
+
+
+def test_tournoi(tmp_path, capsys):
+    sortie = tmp_path / "tournoi"
+    code = main(["tournoi", "--scenario", str(SCENARIO_TEST), "--parties", "2", "--periodes", "2", "--processus", "1",
+                 "--sortie", str(sortie)])
+    assert code == 0
+    t = json.loads((sortie / "tournoi.json").read_text(encoding="utf-8"))
+    assert t["synthese"]["rejets"] == 0 and t["synthese"]["decisions"] == 2 * 2 * 4
+    assert sum(p["parties"] for p in t["synthese"]["places"].values()) == 8
+    assert "# Tournoi de bots — 2 parties de 2 périodes" in (sortie / "tournoi.md").read_text(encoding="utf-8")
+    capsys.readouterr()
+    assert main(["tournoi", "--scenario", str(SCENARIO_TEST), "--parties", "1", "--periodes", "1", "--composition", "fixe",
+                 "--places", "F1=pirate", "--sortie", str(sortie)]) == 2
+    assert "archétype inconnu" in capsys.readouterr().err

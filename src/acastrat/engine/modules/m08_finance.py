@@ -346,6 +346,7 @@ def _anti_dumping(
                 f"mix.{marque}.prix",
                 f"prix sous le coût de revient estimé : le prix net du canal le moins rémunérateur doit couvrir "
                 f"{cout:.2f} € par siège (prix minimal {plancher:.2f} €)",
+                {"prix_minimal": plancher},
             )
         releves.append({"marque": marque, "demande": mix["prix"], "applique": plancher, "motif": "anti_dumping"})
         mix["prix"] = plancher

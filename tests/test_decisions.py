@@ -53,3 +53,16 @@ def test_reconduction(scenario, registre):
     # seuls les projets encore en cours sont poursuivis
     assert reconduction(d, {"P0"})["rd"] == [{"projet": "P0", "budget": 5e5}]
     assert r["mix"] == d["mix"]
+
+
+def test_normalisation_idempotente(scenario, registre):
+    """Un formulaire déjà normalisé se normalise à l'identique (rejeux de M09 et M11) : cas d'un nouveau projet
+    d'intensité « minimale », dont la forme normalisée est None."""
+    import copy
+
+    brut = copy.deepcopy(_brut(scenario))
+    brut["rd"] = [{"projet": "F1-PD-003", "nouveau": True, "nom": "Essai", "marche": "dialoq", "budget": 1000.0,
+                   "x": {"raisonnement": 5, "ton": 5, "prudence": 5, "memoire": 64, "securite": 5}}]
+    une = normaliser(brut, "F1", scenario.marques_de("F1"), registre)
+    assert une["rd"][0]["intensite_visee"] is None
+    assert normaliser(copy.deepcopy(une), "F1", scenario.marques_de("F1"), registre) == une

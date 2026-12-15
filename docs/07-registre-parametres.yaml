@@ -385,18 +385,34 @@ m11:
 # M12 — Bots concurrents
 # -----------------------------------------------------------------------------
 m12:
+  # Études : achetées chaque période (chaque_periode) ou une période sur deux, sur Dialoq (Codeq : incrément E10).
+  # marge_budget : part du budget gardée en réserve (négative : le bot Facile vise au-delà de son budget).
   niveaux:
-    facile:  {lissage_croyances: 0.4, inertie_decision: 0.4, variabilite: 0.10, anticipation_derive: 0, depassement_budget: true}
-    normal:  {lissage_croyances: 0.6, inertie_decision: 0.7, variabilite: 0.05, anticipation_derive: 1, depassement_budget: false}
-    expert:  {lissage_croyances: 0.7, inertie_decision: 0.9, variabilite: 0.02, anticipation_derive: 1, depassement_budget: false}
+    facile:  {lissage_croyances: 0.4, inertie_decision: 0.4, variabilite: 0.10, anticipation_derive: 0, depassement_budget: true,
+              etudes: {chaque_periode: [E14], une_sur_deux: [E1]}, part_recherche: 0.05, marge_budget: -0.05, intervalle_journal: 0.25}
+    normal:  {lissage_croyances: 0.6, inertie_decision: 0.7, variabilite: 0.05, anticipation_derive: 1, depassement_budget: false,
+              etudes: {chaque_periode: [E1, E2, E5, E8, E14], une_sur_deux: []}, part_recherche: 0.10, marge_budget: 0.03, intervalle_journal: 0.15}
+    expert:  {lissage_croyances: 0.7, inertie_decision: 0.9, variabilite: 0.02, anticipation_derive: 1, depassement_budget: false,
+              etudes: {chaque_periode: [E1, E2, E4, E5, E6, E7, E8, E10, E14], une_sur_deux: [E12, E13]}, part_recherche: 0.10, marge_budget: 0.03, intervalle_journal: 0.10}
   niveaux_meta:        {classe: E, statut: indicatif, note: "le Prospecteur anticipe la dérive de 2 périodes"}
+  # part_digital : budgets magasins d'applications et vente directe, en part de l'enveloppe marketing de la marque.
+  # effectifs : multiplicateur de l'effectif commercial visé, par canal. croissance_part : hausse de part visée (capacité).
+  # cibles : segments privilégiés par les stratégies concentrées, dont l'attrait est multiplié par attrait_cibles.
   archetypes:
-    defenseur:   {prix_relatif: [0.95, 1.05], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.5, entree_codeq: {part_valeur_min: 0.20, tour_max: 5}}
-    prospecteur: {prix_relatif: [1.10, 1.20], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_lancement_vise: [2, 3]}}
-    suiveur:     {prix_relatif: [0.90, 1.00], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {taille_min: null, concurrent_rentable: true}, note: "prix ≈ marque imitée −5 %"}
-    volume:      {prix_relatif: [0.80, 0.90], part_budget_marketing: 0.7, marge_capacite: 0.15, part_charge_base_parc: 0.7}
-    specialiste: {prix_relatif: [1.15, 1.30], part_budget_marketing: 0.6, marge_capacite: 0.05, part_charge_base_parc: 0.3}
-    reactif:     {niveaux_autorises: [facile]}
+    defenseur:   {prix_relatif: [0.95, 1.05], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.5, entree_codeq: {part_valeur_min: 0.20, tour_max: 5},
+                  part_digital: 0.20, effectifs: {grands_comptes: 1.2, integrateurs: 1.0}, croissance_part: 0.0}
+    prospecteur: {prix_relatif: [1.10, 1.20], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {tour_lancement_vise: [2, 3]},
+                  part_digital: 0.25, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.05, anticipation_derive: 2}
+    suiveur:     {prix_relatif: [0.90, 1.00], part_budget_marketing: 0.6, marge_capacite: 0.10, part_charge_base_parc: 0.3, entree_codeq: {taille_min: null, concurrent_rentable: true}, note: "prix ≈ marque imitée −5 %",
+                  part_digital: 0.20, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.05, rabais_imitation: 0.05}
+    volume:      {prix_relatif: [0.80, 0.90], part_budget_marketing: 0.7, marge_capacite: 0.15, part_charge_base_parc: 0.7,
+                  part_digital: 0.35, effectifs: {grands_comptes: 0.8, integrateurs: 0.8}, croissance_part: 0.10,
+                  cibles: {dialoq: [grand_public, etudiants], codeq: [startups]}, attrait_cibles: 2.5}
+    specialiste: {prix_relatif: [1.15, 1.30], part_budget_marketing: 0.6, marge_capacite: 0.05, part_charge_base_parc: 0.3,
+                  part_digital: 0.15, effectifs: {grands_comptes: 1.3, integrateurs: 1.3}, croissance_part: 0.0,
+                  cibles: {dialoq: [pme, grands_comptes], codeq: [equipes_entreprise]}, attrait_cibles: 2.5}
+    reactif:     {niveaux_autorises: [facile], prix_relatif: [0.90, 1.10], part_budget_marketing: 0.5, marge_capacite: 0.10, part_charge_base_parc: 0.3,
+                  part_digital: 0.20, effectifs: {grands_comptes: 1.0, integrateurs: 1.0}, croissance_part: 0.0, probabilite_projet: 0.25}
   archetypes_meta:     {classe: E, statut: indicatif}
   seuil_menace_prix:   {desc: "baisse de prix concurrente qui déclenche une menace", classe: E, valeur: 0.10, statut: indicatif}
   alignement_defenseur: {desc: "fraction d'une baisse concurrente suivie par le Défenseur", classe: E, valeur: 0.5, statut: indicatif}
@@ -404,7 +420,15 @@ m12:
   seuil_achat_parc:    {desc: "utilisation projetée du parc déclenchant un achat (2 périodes)", classe: E, valeur: 0.90, statut: indicatif}
   pas_prix_facile:     {desc: "variation maximale de prix du bot Facile", classe: E, valeur: 0.10, statut: indicatif}
   grille_prix_expert:  {desc: "points de la grille de meilleure réponse", classe: T, valeur: 13, statut: indicatif}
-  seuil_ecart_rd:      {sym: "δ_RD", desc: "écart de position déclenchant un projet R&D", classe: E, valeur: null, statut: a_calibrer}
+  seuil_ecart_rd:      {sym: "δ_RD", desc: "écart de position déclenchant un projet R&D (points de l'échelle 1–7, distance pondérée)", classe: E, valeur: 0.6, statut: a_calibrer}
+  medias_defaut:       {desc: "répartition média par défaut (sans reporting médias)", classe: E, statut: indicatif,
+                        valeur: {b2c: {traditionnels: 0.3, digital_payant: 0.4, contenus: 0.2, rp_influence: 0.1},
+                                 b2b: {evenements: 0.35, digital_payant: 0.2, contenus: 0.3, rp_influence: 0.15},
+                                 prospecteur: {digital_payant: 0.25, contenus: 0.4, rp_influence: 0.35}}}
+  part_segment_principal: {desc: "part de la publicité d'une marque sur son segment cible (le reste : segment secondaire)", classe: E, valeur: 0.7, statut: indicatif}
+  poids_meilleure_reponse: {desc: "poids de la meilleure réponse dans le prix visé par l'Expert (le reste : prix de l'archétype)", classe: E, valeur: 0.25, statut: a_calibrer}
+  seuil_menace_lancement: {desc: "distance normalisée des caractéristiques sous laquelle un lancement concurrent est une menace", classe: E, valeur: 0.15, statut: indicatif}
+  seuil_menace_pub:    {desc: "hausse de la publicité concurrente (veille E8) qui déclenche une menace", classe: E, valeur: 0.30, statut: indicatif}
   identite_revelee:    {desc: "les équipes savent quelles entreprises sont des bots", classe: C, valeur: false, statut: fixe, note: "le nombre de bots est toujours public"}
   temps_decision_max:  {classe: T, unite: s, valeur: {facile: 0.05, normal: 0.05, expert: 2.0}, statut: fixe}
   cibles:

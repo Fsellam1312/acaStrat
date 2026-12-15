@@ -1,6 +1,6 @@
 # M12 — Bots concurrents (entreprises virtuelles)
 
-> Statut : **v0.1, à valider** (2026-12-14).
+> Statut : **v0.2** (2026-12-15) : précisions de lecture de l'incrément E9 en §10 (journal D27, à valider).
 > Décisions amont : journal Q19 (5 entreprises, 4 à 6 configurables, bots pour les places libres), principe « les bots utilisent exactement les mêmes études que les humains » (`00-analyse-critique.md` §5 et §7, points 3 et 13), plan de développement (incrément E9 et chasse aux exploits) ; M11 §3.3 (ensemble d'information 𝓘_{f,t}).
 > Équivalent Markstrat : entreprises gérées par l'ordinateur quand le nombre d'équipes est inférieur au nombre d'entreprises. **Différences** :
 > - les bots suivent des **archétypes stratégiques** explicites ;
@@ -291,6 +291,40 @@ part −2,1 pts (public) → alignement partiel −7 % ; plancher 31,40 € resp
 | Identité des entreprises virtuelles | Console ; équipes si l'enseignant le décide ; toujours au débriefing |
 | Archétype, niveau, raisonnement, journal du bot | Console ; pack de débriefing |
 | Décisions et résultats d'un bot | Comme pour toute entreprise : public ou privé selon M11 |
+
+## 10. Précisions de lecture (incrément E9)
+
+Choix d'implémentation qui complètent la fiche (journal D27).
+
+**Ce que le bot lit.** Un bot reçoit sa vue `VueEquipe` (M11) et les **règles publiques** (`ReglesPubliques`) : une liste blanche des paramètres publiés dans le manuel (limites des formulaires, barèmes de coûts, prix des études, générations de GPU annoncées, poids de l'indice, canaux, paramètres des bots). Les paramètres de comportement des clients (idéaux, importances, élasticités, dérives) n'y figurent pas ; demander une clé non publiée lève une erreur. Le paquet `engine/bots` n'importe que `engine.vues` et ses propres modules (test d'architecture). Le bot est sans mémoire : ses croyances sont recalculées à chaque période à partir de l'historique de sa vue (lissage exponentiel des études achetées), ce qui le rend rejouable et permet la reprise d'une équipe à tout moment.
+
+**Études.** Chaque niveau achète un panier fixe (registre `m12.niveaux.*.etudes`) : Facile E14, et E1 une période sur deux ; Normal E1, E2, E5, E8 et E14 ; Expert en plus E4, E6, E7 et E10, et E12 et E13 une période sur deux. Les études sont payées comme celles d'une équipe. En tournoi, une étude d'une période et d'un marché n'est calculée qu'une fois par partie (syndication) ; E10 est filtrée par acheteur après calcul, E12 et E13 restent propres à l'acheteur.
+
+**Prix de référence.** E5 ne mesure pas de prix idéal : le prix visé du Normal est le milieu de la bande de prix relatif de l'archétype, appliqué au prix moyen des **concurrents** du segment cible, pondéré par les parts du panel E2 (les marques du bot sont exclues : sinon le bot Volume poursuit sa propre baisse). Pendant un repositionnement (segment actuel différent du segment visé et écart supérieur à δ_RD), le prix est **maintenu** jusqu'à la modification de la marque. Le Suiveur se place à 5 % sous la marque imitée ; le Défenseur aligne 50 % de la baisse d'un concurrent sur son segment.
+
+**Meilleure réponse de l'Expert.** Modèle logit estimé sur ses seules données : utilités de l'analyse conjointe E7 interpolées sur les niveaux, notoriété E1 en poids d'attention, échelle λ ajustée par segment aux parts du panel E2. Sur une grille de 13 prix dans la limite de ±30 %, il maximise un objectif **aligné sur l'indice publié** (variations relatives de la contribution, de la part de valeur et du chiffre d'affaires, pondérées 0,45, 0,20 et 0,20), les concurrents gardant leurs prix. Le prix visé mélange ce prix (poids 0,25) et celui de l'archétype. Le modèle est myope (une période) ; avec un poids de 0,5, il surestimait le gain d'une hausse de prix et l'Expert perdait contre le Normal.
+
+**R&D et portefeuille.** Un projet est créé quand la distance pondérée entre la marque et sa cible dépasse δ_RD = 0,6. Le Normal demande une estimation immédiate (budget nul), puis finance l'estimation ; l'Expert commande une étude de faisabilité et finance le montant exact (+3 %). Un projet porte le nom de sa marque (`F2-D-01 v4`) ; à son achèvement, le bot **modifie** la marque. Les lancements de nouvelles marques, l'entrée sur Codeq et la conformité réglementaire sont reportés à E10 (le scénario de test n'a ni Codeq ouvert ni réglementation). Les initiatives marketing ne sont pas utilisées.
+
+**Effectifs commerciaux.** Le ratio de référence (ETP par siège vendu dans le canal) est tiré des décisions de la période 0 et des ventes par canal privées ; l'effectif visé = ratio × demande × habitude du segment cible pour le canal × multiplicateur de l'archétype, borné à ±20 % par période.
+
+**Conformité budgétaire.** Le bot recalcule ses engagements selon les règles de M08 (au centime) et réduit, dans l'ordre : publicité et digital, financement R&D différé, études (de la dernière à la première), recrutements. Les prêts sont déduits (échéance de t+1).
+
+**Prix minimal.** Comme une équipe dont le formulaire affiche le prix minimal (anti-dumping), un bot dont le jeu est refusé pour cette seule raison relève son prix à 1,01 × le prix minimal et revérifie (au plus 5 fois). Ces corrections sont comptées à part des rejets ; dans les tournois mesurés, il n'y en a eu aucune.
+
+**Mode tournoi** (`acastrat tournoi`). Compositions « rotation » (permutations des 5 archétypes stratégiques, mélangées), « niveaux » (un archétype, niveaux Expert, Normal, Normal, Facile en rotation des places) et « fixe ». Parties en parallèle (un processus par cœur). Sorties `tournoi.json` et `tournoi.md` : victoires, rang et indice moyens, coupes, rejets, prix relatif et concentration (ventes vraies, console), cohérence de prix (bande ± 0,10), hiérarchie des niveaux.
+
+**Mesures (scénario de test, 8 périodes, 4 processus).**
+
+| Mesure | Résultat |
+|---|---|
+| Tournoi de 100 parties, Normal, rotation | 48 s (1,8 s par partie) ; 3 200 jeux de décisions, 0 rejet, 0 correction, 0 coupe |
+| Temps de décision | ≈ 2 ms (Facile, Normal), ≈ 20 ms (Expert) ; limites 50 ms et 2 s |
+| Victoires (rotation Normal) | Suiveur 52 %, Défenseur 36 %, Spécialiste 20 %, Volume 9 %, Prospecteur 6 % |
+| Cohérence de prix (rotation Normal) | Défenseur 99 %, Prospecteur 97 %, Suiveur 100 %, Volume 84 %, Spécialiste 75 % |
+| Hiérarchie (niveaux, 60 parties) | Normal > Facile 73 à 77 % ; Expert > Facile 72 à 78 % ; **Expert > Normal 46 à 50 %** |
+
+Les deux derniers points sont **sous la cible** : l'Expert ne bat pas encore le Normal (cible 60 à 80 %), le Spécialiste et le Volume sortent parfois de leur bande de prix, et le Prospecteur gagne peu (son avantage, l'anticipation et l'entrée sur Codeq, n'existe pas dans le scénario de test). Ce sont des cibles de calibration de la phase 2 (`10-protocole-calibration.md`, étape 9), à mesurer sur le scénario de référence.
 
 ## Références
 

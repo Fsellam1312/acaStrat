@@ -265,6 +265,8 @@ def lire_rd(brut: Any, registre: Registre) -> list[dict[str, Any]]:
                 bas, haut = d["plage"]
                 spec[k] = float(_nombre(x.get(k), f"{chemin}.x.{k}", bas, haut))
             visee = p.get("intensite_visee", "minimale")
+            if visee is None:  # forme normalisée de « minimale » : la normalisation est idempotente (rejeux)
+                visee = "minimale"
             entree.update({
                 "nom": p["nom"].strip(),
                 "marche": marche,

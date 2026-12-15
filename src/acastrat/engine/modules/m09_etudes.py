@@ -171,6 +171,9 @@ class Historique:
     graines: Graines
     etats: Sequence[Any]
     actions_console: Mapping[int, Sequence[Any]] = dataclasses.field(default_factory=dict)
+    # Cache facultatif des études et des terrains d'une même partie. Valide tant que les états 0..t déjà
+    # calculés ne changent pas (une partie qui avance) : une étude de la période t ne lit que les états ≤ t.
+    cache: dict[Any, Any] | None = dataclasses.field(default=None, compare=False, repr=False)
 
 
 def flux(type_etude: str, marche: str, renforce: bool = False, suffixe: str = "") -> str:
@@ -226,6 +229,15 @@ class Terrain:
 
 def construire_terrain(h: Historique, periode: int, marche: str) -> Terrain | None:
     """Population d'archétypes et probabilités de choix (M01) du marché en période t ; None si le marché est vide."""
+    if h.cache is None:
+        return _construire_terrain(h, periode, marche)
+    cle = ("terrain", periode, marche)
+    if cle not in h.cache:
+        h.cache[cle] = _construire_terrain(h, periode, marche)
+    return h.cache[cle]
+
+
+def _construire_terrain(h: Historique, periode: int, marche: str) -> Terrain | None:
     etat = h.etats[periode]
     prec = h.etats[periode - 1] if periode > 0 else etat
     d = donnees_depuis_etat(etat, h.registre, h.graines)
@@ -992,7 +1004,26 @@ def _e14(h: Historique, periode: int, marche: str, rng: np.random.Generator) -> 
 def etude(h: Historique, type_etude: str, marche: str, periode: int, renforce: bool = False,
           acheteur: str | None = None) -> dict[str, Any]:
     """Résultat de l'étude (type, marché, période). `acheteur` filtre les tableaux réservés au propriétaire
-    des marques (ROMI, expérimentations) ; None : toutes les marques (console)."""
+    des marques (ROMI, expérimentations) ; None : toutes les marques (console).
+
+    Avec un cache (`Historique.cache`), une étude n'est calculée qu'une fois par partie : elle est syndiquée,
+    seul le filtrage par acheteur diffère. Le résultat mis en cache ne doit pas être modifié."""
+    if h.cache is None:
+        return _etude(h, type_etude, marche, periode, renforce, acheteur)
+    par_acheteur = type_etude in ("E12", "E13")
+    cle = ("etude", type_etude, marche, periode, renforce, acheteur if par_acheteur else None)
+    if cle not in h.cache:
+        h.cache[cle] = _etude(h, type_etude, marche, periode, renforce, acheteur if par_acheteur else None)
+    sortie = h.cache[cle]
+    if type_etude == "E10" and acheteur is not None and not sortie["sans_objet"]:
+        port = h.etats[periode].sous_etat("portefeuille")
+        tableaux = dict(sortie["tableaux"])
+        tableaux["romi"] = [l for l in tableaux["romi"] if port.marque(l["marque"]).entreprise == acheteur]
+        sortie = {**sortie, "tableaux": tableaux}
+    return sortie
+
+
+def _etude(h: Historique, type_etude: str, marche: str, periode: int, renforce: bool, acheteur: str | None) -> dict[str, Any]:
     if type_etude not in SCHEMAS:
         raise ErreurPipeline(f"étude inconnue : {type_etude}")
     reg = h.registre

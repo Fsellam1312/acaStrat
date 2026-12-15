@@ -20,10 +20,11 @@ class ErreurScenario(ErreurMoteur):
 class ErreurDecision(ErreurMoteur):
     """Jeu de décisions invalide. `chemin` désigne le champ fautif."""
 
-    def __init__(self, chemin: str, message: str):
+    def __init__(self, chemin: str, message: str, details: dict | None = None):
         super().__init__(f"{chemin} : {message}")
         self.chemin = chemin
         self.message = message
+        self.details = dict(details or {})  # données affichées par le formulaire (prix minimal…)
 
 
 class ErreurPipeline(ErreurMoteur):

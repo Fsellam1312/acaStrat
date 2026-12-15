@@ -1,7 +1,13 @@
 """Ligne de commande du moteur.
 
-    acastrat simuler --scenario S.yaml --periodes N --graine G [--decisions DOSSIER] --sortie DOSSIER
+    acastrat simuler --scenario S.yaml --periodes N --graine G [--decisions DOSSIER] [--bots F2=volume:normal,…] --sortie DOSSIER
     acastrat rejouer --manifeste DOSSIER/manifeste.json
+    acastrat tournoi --scenario S.yaml --parties 100 --periodes 8 [--composition rotation|niveaux|fixe] --sortie DOSSIER
+
+Entreprises virtuelles (`--bots`) : `F2=volume:normal` (archétype : defenseur, prospecteur, suiveur, volume,
+specialiste, reactif ; niveau : facile, normal, expert), `F3=reconduction` ou `F4=aleatoire`. Un bot décide à
+partir de sa seule vue d'équipe ; ses décisions sont enregistrées dans le manifeste (le rejeu n'appelle pas les
+bots) et son raisonnement dans `console/bots/<F>.md`.
 
 Dossier de décisions : `DOSSIER/periode-<t>/<entreprise>.yaml` (par exemple `periode-1/F2.yaml`).
 Une entreprise sans fichier reçoit le jeu par défaut (reconduction). Les actions de l'enseignant
@@ -42,8 +48,10 @@ from ..engine.erreurs import ErreurMoteur
 from ..engine.etat import EtatPeriode
 from ..engine.modules.m08_finance import indice_final
 from ..engine.registre import Registre, chemin_registre_par_defaut
+from ..engine.tournoi import jouer_partie
 from .equipes import ecrire_sorties_equipes
 from .excel import ecrire_classeur
+from .tournoi import ecrire_tournoi, executer_tournoi, lire_places, rapport_tournoi
 
 FORMAT_MANIFESTE = 1
 
@@ -98,13 +106,7 @@ def executer(
     decisions: Mapping[int, Mapping[str, Any]],
     console: Mapping[int, Sequence[Any]] | None = None,
 ) -> Partie:
-    base = Registre.depuis_texte(registre_texte)
-    try:
-        brut = yaml.safe_load(scenario_texte)
-    except yaml.YAMLError as exc:
-        raise ErreurMoteur(f"scénario illisible : {exc}") from exc
-    scenario = module_scenario.depuis_dict(brut, base)
-    registre = scenario.registre(base)
+    scenario, registre = charger_partie(registre_texte, scenario_texte)
     etats = pipeline.simuler_partie(scenario, registre, graine, nb_periodes, decisions, console)
     return Partie(scenario, registre, etats, graine, dict(console or {}))
 
@@ -322,11 +324,71 @@ def ecrire_sorties(sortie: Path, partie: Partie, manifeste: Mapping[str, Any], s
 # ----------------------------------------------------------------------------------------
 # Commandes
 # ----------------------------------------------------------------------------------------
+def executer_avec_bots(registre_texte: str, scenario_texte: str, graine: int, nb_periodes: int,
+                      decisions: Mapping[int, Mapping[str, Any]], console: Mapping[int, Sequence[Any]],
+                      journal: Mapping[int, Mapping[str, Any]], places: Mapping[str, Any]) -> tuple[Partie, Any, dict[int, dict[str, Any]]]:
+    """Partie avec entreprises virtuelles : (partie, résultat, journal des équipes et des bots)."""
+    scenario, registre = charger_partie(registre_texte, scenario_texte)
+    inconnues = set(places) - set(scenario.ids_entreprises())
+    if inconnues:
+        raise ErreurMoteur(f"--bots : entreprise(s) inconnue(s) {sorted(inconnues)}")
+    try:
+        resultat = jouer_partie(scenario, registre, graine, nb_periodes, places, decisions, console)
+    except ValueError as exc:
+        raise ErreurMoteur(f"--bots : {exc}") from exc
+    fusion: dict[int, dict[str, Any]] = {t: dict(j) for t, j in journal.items()}
+    for t, j in resultat.journal.items():
+        fusion.setdefault(t, {}).update(j)
+    return Partie(scenario, registre, resultat.etats, graine, dict(console)), resultat, fusion
+
+
+def charger_partie(registre_texte: str, scenario_texte: str) -> tuple[Any, Registre]:
+    base = Registre.depuis_texte(registre_texte)
+    try:
+        brut = yaml.safe_load(scenario_texte)
+    except yaml.YAMLError as exc:
+        raise ErreurMoteur(f"scénario illisible : {exc}") from exc
+    scenario = module_scenario.depuis_dict(brut, base)
+    return scenario, scenario.registre(base)
+
+
+def ecrire_bots(sortie: Path, resultat: Any) -> None:
+    """Raisonnement, journal et erreurs de chaque bot (console seulement, M12 §4.6)."""
+    dossier = sortie / "console" / "bots"
+    dossier.mkdir(parents=True, exist_ok=True)
+    for f, place in sorted(resultat.places.items()):
+        if place is None:
+            continue
+        libelle = getattr(place, "libelle", str(place))
+        lignes = [f"# Entreprise virtuelle {f} — {libelle}", ""]
+        for t, decisions in sorted(resultat.decisions_bots.items()):
+            d = decisions.get(f)
+            if d is None:
+                continue
+            lignes += [f"## Décisions pour la période {t}", ""]
+            lignes += [f"- {l}" for l in d.raisonnement]
+            for r in resultat.rejets:
+                if r["periode"] == t and r["entreprise"] == f:
+                    lignes.append(f"- **Jeu rejeté** ({r['message']}) : reconduction appliquée.")
+            for c in resultat.corrections:
+                if c["periode"] == t and c["entreprise"] == f:
+                    lignes.append(f"- Prix de {c['marque']} relevé à {c['prix']:.2f} € (prix minimal affiché par le formulaire).")
+            lignes.append("")
+        (dossier / f"{f}.md").write_text("\n".join(lignes), encoding="utf-8")
+
+
 def commande_simuler(args: argparse.Namespace) -> int:
     registre_texte = Path(args.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
     scenario_texte = Path(args.scenario).read_text(encoding="utf-8")
     decisions, console, journal = lire_decisions(Path(args.decisions) if args.decisions else None, args.periodes)
-    partie = executer(registre_texte, scenario_texte, args.graine, args.periodes, decisions, console)
+    places = lire_places(args.bots)
+    resultat = None
+    if places:
+        partie, resultat, journal = executer_avec_bots(registre_texte, scenario_texte, args.graine, args.periodes,
+                                                      decisions, console, journal, places)
+        decisions = {t: d for t, d in resultat.soumises.items() if d}
+    else:
+        partie = executer(registre_texte, scenario_texte, args.graine, args.periodes, decisions, console)
     etats = partie.etats
     scenario_id = str((yaml.safe_load(scenario_texte).get("scenario") or {}).get("identifiant", "?"))
     manifeste = {
@@ -341,7 +403,13 @@ def commande_simuler(args: argparse.Namespace) -> int:
         "journal": {str(t): j for t, j in sorted(journal.items())},
         "empreintes": {str(e.periode): e.empreinte() for e in etats},
     }
+    if places:
+        manifeste["bots"] = {f: getattr(p, "libelle", p or "humain") for f, p in sorted(places.items())}
     ecrire_sorties(Path(args.sortie), partie, manifeste, scenario_id, args.graine, journal, args.leviers)
+    if resultat is not None:
+        ecrire_bots(Path(args.sortie), resultat)
+        if resultat.rejets:
+            print(f"attention : {len(resultat.rejets)} jeu(x) de décisions de bot rejeté(s), voir console/bots/", file=sys.stderr)
     print(f"{len(etats) - 1} période(s) simulée(s). Empreinte finale : {etats[-1].empreinte()}")
     print(f"Sorties : {args.sortie}")
     return 0
@@ -373,6 +441,23 @@ def commande_rejouer(args: argparse.Namespace) -> int:
     return 0
 
 
+def commande_tournoi(args: argparse.Namespace) -> int:
+    registre_texte = Path(args.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
+    scenario_texte = Path(args.scenario).read_text(encoding="utf-8")
+    places = lire_places(args.places)
+    if args.composition == "fixe" and not places:
+        raise ErreurMoteur("--composition fixe : indiquez les places avec --places F1=defenseur:normal,…")
+    try:
+        resultat = executer_tournoi(registre_texte, scenario_texte, args.parties, args.periodes, args.graine, args.composition,
+                                    places, args.niveau, args.archetype, args.processus)
+    except ValueError as exc:
+        raise ErreurMoteur(str(exc)) from exc
+    ecrire_tournoi(Path(args.sortie), resultat)
+    print(rapport_tournoi(resultat))
+    print(f"Sorties : {args.sortie}")
+    return 0
+
+
 def construire_analyseur() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acastrat", description="Moteur de simulation acaStrat")
     p.add_argument("--version", action="version", version=f"acaStrat {__version__}")
@@ -387,11 +472,26 @@ def construire_analyseur() -> argparse.ArgumentParser:
     s.add_argument("--sortie", required=True)
     s.add_argument("--leviers", action="store_true",
                    help="calcule aussi le détail de la décomposition par levier (console ; environ 6 s par équipe et par période)")
+    s.add_argument("--bots", help="entreprises virtuelles, par exemple F2=volume:normal,F3=defenseur:expert")
     s.set_defaults(fonction=commande_simuler)
 
     r = sous.add_parser("rejouer", help="rejoue une partie depuis son manifeste et compare les empreintes")
     r.add_argument("--manifeste", required=True)
     r.set_defaults(fonction=commande_rejouer)
+
+    o = sous.add_parser("tournoi", help="tournoi de bots : parties en parallèle et mesures agrégées")
+    o.add_argument("--scenario", required=True)
+    o.add_argument("--registre", help="registre des paramètres (par défaut : docs/07-registre-parametres.yaml)")
+    o.add_argument("--parties", type=int, default=100)
+    o.add_argument("--periodes", type=int, default=8)
+    o.add_argument("--graine", type=int, default=1, help="graine de la première partie (les suivantes : +1)")
+    o.add_argument("--composition", choices=("rotation", "niveaux", "fixe"), default="rotation")
+    o.add_argument("--niveau", choices=("facile", "normal", "expert"), default="normal", help="niveau des bots (rotation)")
+    o.add_argument("--archetype", default="defenseur", help="archétype commun (composition niveaux)")
+    o.add_argument("--places", help="places de la composition fixe, par exemple F1=defenseur:normal,F2=aleatoire")
+    o.add_argument("--processus", type=int, default=None, help="processus parallèles (par défaut : nombre de cœurs)")
+    o.add_argument("--sortie", required=True)
+    o.set_defaults(fonction=commande_tournoi)
     return p
 
 

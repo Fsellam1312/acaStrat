@@ -136,3 +136,69 @@ class VueEquipe:
         """Études livrées d'un type (toutes périodes), de la plus ancienne à la plus récente."""
         return [e for par_periode in self.etudes for e in par_periode
                 if e["type"] == type_etude and (marche is None or e["marche"] == marche) and not e.get("sans_objet")]
+
+
+# ----------------------------------------------------------------------------------------
+# Règles publiques du jeu (manuel du participant)
+# ----------------------------------------------------------------------------------------
+# Paramètres que le manuel publie : description du monde (marchés, attributs, segments, canaux, médias),
+# limites des formulaires, barèmes de coûts, prix des études, générations de GPU annoncées et paramètres
+# des bots. Les paramètres de comportement des clients (idéaux, importances, élasticités…) n'y figurent pas.
+CLES_PUBLIQUES = (
+    "partie.max_variation_prix",
+    "partie.max_initiatives",
+    "partie.max_marques_par_marche",
+    "partie.max_dimensions_objectif_perceptuel",
+    "m03.part_recherche_max",
+    "m03.initiatives.couts",
+    "m04.cout_etp",
+    "m04.cout_recrutement",
+    "m04.cout_licenciement",
+    "m06.cout_faisabilite",
+    "m06.max_projets_actifs",
+    "m06.max_estimations",
+    "m06.biais_estimation",
+    "m07.depassement_plan",
+    "m08.indice.poids",
+    "m07.plafond_invest_min",
+    "m07.plafond_invest_ratio",
+    "m09.prix_etudes",
+    "m09.echantillon_renforce",
+    "m09.delta_experimentation",
+    "m10.generations_gpu",
+)
+GROUPES_PUBLICS = ("m04.canaux", "m12")
+
+
+@dataclasses.dataclass(frozen=True)
+class ReglesPubliques:
+    """Règles du jeu connues de toutes les équipes. Seule source de paramètres des bots (M12 §3.1)."""
+
+    monde: Mapping[str, Any]
+    valeurs: Mapping[str, Any]
+    codes_marches: Mapping[str, str]  # marché -> lettre des identifiants (D, C)
+
+    def valeur(self, cle: str) -> Any:
+        if cle not in self.valeurs:
+            raise KeyError(f"paramètre non publié dans le manuel : {cle}")
+        return self.valeurs[cle]
+
+    def groupe(self, prefixe: str) -> dict[str, Any]:
+        """Éléments d'un groupe publié (par exemple `m12.archetypes` -> {defenseur: ..., ...})."""
+        elements = {k[len(prefixe) + 1:]: v for k, v in self.valeurs.items()
+                    if k.startswith(prefixe + ".") and "." not in k[len(prefixe) + 1:]}
+        if not elements:
+            raise KeyError(f"groupe non publié dans le manuel : {prefixe}")
+        return elements
+
+
+def regles_publiques(registre: Any) -> ReglesPubliques:
+    """Extrait du registre de la partie (surcharges du scénario comprises) ce que publie le manuel."""
+    from .scenario import CODE_MARCHE
+
+    valeurs: dict[str, Any] = {k: registre.valeur(k, None) for k in CLES_PUBLIQUES}
+    for prefixe in GROUPES_PUBLICS:
+        for k in registre.cles():
+            if k.startswith(prefixe + "."):
+                valeurs[k] = registre.valeur(k, None)
+    return ReglesPubliques(monde=registre.monde, valeurs=valeurs, codes_marches={m: c for c, m in CODE_MARCHE.items()})

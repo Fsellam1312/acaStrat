@@ -19,6 +19,7 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **E6** (R&D et portefeuille) : projets R&D (intensité minimale, budget requis caché selon complexité, nouveauté, pression sur le coût et expérience), achèvement certain, incertain ou manqué avec tirage reproductible, étude de faisabilité, estimation immédiate biaisée à la hausse ; opérations de portefeuille (modifier, lancer, retirer) et leurs effets sur perceptions, notoriété, couverture, fidélité et expérience ; coût de retrait ; projets et opérations dans le rapport.
 - **E7** (finance et indice) : compte de résultat par marque, par marché et pour la division, au centime, dérivé du grand livre ; prêts accordés par l'enseignant (échéancier, intérêts, remboursement sur le budget) ; indice de performance publié à chaque période (contribution, part en valeur, croissance, renouvellement) et règle de fin de partie ; classeur Excel des rapports.
 - **E8** (études, rapports et coach) : les 14 études de marché, estimées sur des échantillons de la population simulée (intervalles de Wilson, panel, funnel, échelles sémantiques, carte perceptuelle MDS, analyse conjointe, attribution, expérimentations par rejeu contrefactuel, prévision) ; vues d'équipe filtrées par visibilité ; actualités et rapport d'entreprise ; décomposition causale des variations (valeur de Shapley sur rejeux contrefactuels) et analyse des écarts ; journal de prévisions noté ; coach à règles. Sorties par équipe dans `equipes/<entreprise>/`. Tests de non-fuite et de validité statistique.
+- **E9** (bots concurrents) : entreprises virtuelles qui décident à partir de la seule vue d'une équipe et des règles publiées (croyances tirées des études achetées, diagnostic des menaces, cinq archétypes stratégiques et un Réactif, tactique par levier, lissage, conformité budgétaire, journal de prévisions et raisonnement en console) ; trois niveaux (Facile, Normal, Expert) ; bots de test Reconduction et Aléatoire ; mode tournoi parallèle (100 parties de 8 périodes en moins d'une minute sur 4 cœurs). Tests de non-triche, de validité, de budget, de déterminisme et de réaction.
 
 ## Démarrage rapide
 
@@ -30,6 +31,9 @@ uv run acastrat simuler --scenario scenarios/test-minimal.yaml --periodes 4 --gr
 # sorties/essai/equipes/F1/rapport.md : actualités, études, décomposition, coach de l'équipe F1
 # décisions : --decisions <dossier> (periode-<t>/<entreprise>.yaml, periode-<t>/journal.yaml)
 uv run acastrat rejouer --manifeste sorties/essai
+# entreprises virtuelles : --bots F2=volume:normal,F3=defenseur:expert,F4=aleatoire (raisonnement dans console/bots/)
+uv run acastrat tournoi --scenario scenarios/test-minimal.yaml --parties 100 --periodes 8 --sortie sorties/tournoi
+# --composition rotation|niveaux|fixe ; sorties/tournoi/tournoi.md
 ```
 
 Voir `CONTRIBUTING.md` pour les règles de développement.
