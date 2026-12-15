@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Indicateur, Message, Statut } from "../commun";
 import { fmt } from "../format";
+import { Decisions } from "./decisions/Decisions";
 
 type EtatEquipe = {
   session: string;
@@ -82,6 +83,8 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
   const client = useQueryClient();
   const [periodeVue, setPeriodeVue] = useState<number | null>(null);
   const vue = periodeVue ?? etat.publiee;
+  const [vueChoisie, setVue] = useState<"decisions" | "resultats" | null>(null);
+  const vueActive = vueChoisie ?? (etat.statut === "ouverte" ? "decisions" : "resultats");
   const rapport = useQuery({
     queryKey: ["equipe", "rapport", vue],
     queryFn: () => api.lire<Rapport>(`/api/v1/equipe/rapports/${vue}`),
@@ -104,8 +107,19 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
           </>
         }
       />
-      <main className="mx-auto max-w-6xl space-y-6 p-6">
-        <Decisions etat={etat} />
+      <main className="mx-auto max-w-7xl space-y-6 p-6">
+        <div className="flex gap-2">
+          {([["decisions", `Décisions de la période ${etat.periode}`], ["resultats", "Résultats"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setVue(k)}
+              className={`rounded-md px-4 py-2 text-sm font-medium ${vueActive === k ? "bg-accent-600 text-white" : "bg-white text-slate-700 shadow-sm hover:bg-slate-50"}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {vueActive === "decisions" ? (
+          etat.statut === "terminee" ? <Message type="info">La partie est terminée. Merci !</Message>
+            : <Decisions periode={etat.periode} statut={etat.statut} />
+        ) : (
         <section className="carte">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="titre-carte !mb-0">Résultats de fin de période {vue}</h2>
@@ -121,6 +135,7 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
           {rapport.isPending ? <Chargement /> : rapport.error ? <Message type="erreur">{rapport.error.message}</Message> :
             <Synthese rapport={rapport.data} entreprise={etat.entreprise} />}
         </section>
+        )}
       </main>
     </div>
   );
@@ -166,47 +181,5 @@ function Synthese({ rapport, entreprise }: { rapport: Rapport; entreprise: strin
         </div>
       )}
     </div>
-  );
-}
-
-type Formulaire = { periode: number; modifiable: boolean; version: number; soumis: boolean; auteur: string | null; modifie_le: string | null;
-  aide: { budget: number } };
-
-function Decisions({ etat }: { etat: EtatEquipe }) {
-  const client = useQueryClient();
-  const form = useQuery({
-    queryKey: ["equipe", "formulaire", etat.periode, etat.statut],
-    queryFn: () => api.lire<Formulaire>("/api/v1/equipe/formulaire"),
-    enabled: etat.statut !== "terminee",
-  });
-  const soumettre = useMutation({
-    mutationFn: (version: number) => api.envoyer("/api/v1/equipe/soumettre", { version }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["equipe"] }),
-  });
-  if (etat.statut === "terminee") return <Message type="info">La partie est terminée. Merci !</Message>;
-  if (!form.data) return null;
-  const f = form.data;
-  return (
-    <section className="carte">
-      <h2 className="titre-carte">Décisions de la période {f.periode}</h2>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="text-sm text-slate-600">
-          <div>Budget disponible : <span className="font-semibold text-slate-800">{fmt.euros(f.aide.budget)}</span></div>
-          <div>
-            {f.version === 0 ? "Décisions de la période précédente reconduites (rien n'a encore été modifié)." :
-              `Version ${f.version} enregistrée${f.auteur ? ` par ${f.auteur}` : ""}.`}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">Les formulaires détaillés (mix, R&D, portefeuille, études…) arrivent dans la prochaine version de l'interface.</div>
-        </div>
-        <div className="flex items-center gap-3">
-          {f.soumis && <span className="text-sm font-medium text-emerald-700">✓ Décisions remises</span>}
-          <button className="bouton" disabled={!f.modifiable || f.soumis || soumettre.isPending} onClick={() => soumettre.mutate(f.version)}>
-            Vérifier et remettre
-          </button>
-        </div>
-      </div>
-      {soumettre.error && <div className="mt-3"><Message type="erreur">{soumettre.error.message}</Message></div>}
-      {!f.modifiable && <div className="mt-3"><Message type="info">La période est clôturée : les résultats seront publiés par l'enseignant.</Message></div>}
-    </section>
   );
 }

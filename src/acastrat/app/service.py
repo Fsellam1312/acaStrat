@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import secrets
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor
@@ -30,6 +31,35 @@ from .securite import nouveau_code
 
 OUVERTE, CALCUL, SIMULEE, TERMINEE = "ouverte", "calcul", "simulee", "terminee"
 FORMAT_MANIFESTE = 1
+
+
+MAX_PREVISIONS = 40
+INDICATEURS_JOURNAL = ("ventes", "part_valeur", "part_volume", "contribution_nette")
+
+
+def nettoyer_journal(journal: Any, marques: set[str]) -> dict[str, Any] | None:
+    """Journal de prévisions d'un brouillon : seules les lignes complètes et cohérentes sont gardées.
+    Le journal n'est jamais bloquant (il est facultatif) mais ne doit pas pouvoir faire échouer la clôture."""
+    if not isinstance(journal, dict) or not isinstance(journal.get("previsions"), list):
+        return None
+
+    def nombre(x: Any) -> bool:
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+    previsions = []
+    for p in journal["previsions"][:MAX_PREVISIONS]:
+        if not isinstance(p, dict) or p.get("indicateur") not in INDICATEURS_JOURNAL or not nombre(p.get("valeur")):
+            continue
+        ligne: dict[str, Any] = {"indicateur": p["indicateur"], "valeur": float(p["valeur"])}
+        if p["indicateur"] != "contribution_nette":
+            if p.get("marque") not in marques:
+                continue
+            ligne["marque"] = p["marque"]
+        i = p.get("intervalle")
+        if isinstance(i, (list, tuple)) and len(i) == 2 and all(nombre(x) for x in i) and i[0] <= i[1]:
+            ligne["intervalle"] = [float(i[0]), float(i[1])]
+        previsions.append(ligne)
+    return {"previsions": previsions} if previsions else None
 
 
 class ErreurService(Exception):
@@ -147,6 +177,9 @@ class Service:
         b = self.base.brouillon(s["id"], entreprise, s["periode"])
         if b["version"] != version:
             raise ErreurService(409, "un coéquipier a enregistré entre-temps : rechargez le formulaire", {"version": b["version"]})
+        aide = self.base.formulaire(s["id"], s["periode"], entreprise) or {}
+        marques = {m["id"] for m in aide.get("marques", [])} | set(aide.get("prochaines_marques", {}).values())
+        journal = nettoyer_journal(journal, marques)
         self.base.ecrire_brouillon(s["id"], entreprise, s["periode"], decisions, journal, version + 1, False, auteur)
         return {"version": version + 1, "soumis": False}
 

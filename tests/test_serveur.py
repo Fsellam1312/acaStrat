@@ -204,3 +204,56 @@ def test_interface_et_ping(serveur):
 
 def test_registre_par_defaut_lisible():
     assert Path(chemin_registre_par_defaut()).is_file()
+
+
+def test_formulaire_detaille_controle_budget_et_journal(serveur):
+    """P2 : détail des engagements, coupes en euros, journal nettoyé, décisions appliquées à la clôture."""
+    c = serveur
+    _console(c)
+    codes = _session(c)
+    f1 = _equipe(c.app, codes["F1"])
+    form = f1.get("/api/v1/equipe/formulaire").json()
+    aide, d = form["aide"], form["decisions"]
+    marque = aide["marques"][0]["id"]
+    etude = next(e for e in aide["etudes"] if e["renforcable"])
+    d["etudes"] = [{"type": etude["type"], "marche": etude["marche"], "renforce": True}]
+    prix = round(aide["marques"][0]["prix_precedent"] * 1.1, 2)
+    d["mix"][marque]["prix"] = prix
+
+    r = f1.post("/api/v1/equipe/verifier", json={"decisions": d}, headers=H).json()
+    assert r["ok"], r
+    v = r["validation"]
+    assert v["engagements"]["etude"] == pytest.approx(etude["prix"] * aide["facteur_renforce"], abs=0.01)
+    assert sum(v["engagements"].values()) == pytest.approx(v["engagements_apres"], abs=0.01)
+    assert v["coupes"] == [] and v["ecretages"] == []
+
+    # Publicité démesurée : coupe exprimée en euros, cohérente avec les engagements.
+    trop = json.loads(json.dumps(d))
+    trop["mix"][marque]["pub"]["budget"] = 4 * aide["budget"]
+    v2 = f1.post("/api/v1/equipe/verifier", json={"decisions": trop}, headers=H).json()["validation"]
+    coupe = sum(x["montant"] for x in v2["coupes"])
+    assert coupe == pytest.approx(v2["engagements_avant"] - v2["engagements_apres"], abs=0.01)
+    assert v2["engagements_apres"] <= aide["budget"] + 0.01
+
+    # Journal : les lignes incomplètes ou incohérentes sont écartées à l'enregistrement.
+    journal = {"previsions": [
+        {"indicateur": "ventes", "marque": marque, "valeur": 250000, "intervalle": [200000, 300000]},
+        {"indicateur": "ventes", "marque": marque, "valeur": None},
+        {"indicateur": "part_valeur", "marque": "F2-D-01", "valeur": 0.1},
+        {"indicateur": "inconnu", "valeur": 3},
+        {"indicateur": "contribution_nette", "marque": marque, "valeur": 1e7, "intervalle": [2, 1]},
+    ]}
+    assert f1.put("/api/v1/equipe/formulaire", json={"version": 0, "decisions": d, "journal": journal}, headers=H).status_code == 200
+    assert f1.get("/api/v1/equipe/formulaire").json()["journal"] == {"previsions": [
+        {"indicateur": "ventes", "marque": marque, "valeur": 250000.0, "intervalle": [200000.0, 300000.0]},
+        {"indicateur": "contribution_nette", "valeur": 1e7},
+    ]}
+
+    # Clôture : le brouillon (non remis) est joué ; l'étude est livrée au rapport de la période 1.
+    assert c.post("/api/v1/console/periode/cloturer", headers=H).status_code == 200
+    assert c.post("/api/v1/console/periode/publier", headers=H).status_code == 200
+    m = c.get("/api/v1/console/manifeste").json()
+    assert m["decisions"]["1"]["F1"]["mix"][marque]["prix"] == prix
+    assert m["journal"]["1"]["F1"]["previsions"][0]["valeur"] == 250000.0
+    r1 = f1.get("/api/v1/equipe/rapports/1").json()
+    assert r1["etudes"], "l'étude commandée doit être livrée"

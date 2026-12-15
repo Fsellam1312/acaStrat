@@ -120,7 +120,7 @@ Incréments (D30) :
 | Incrément | Contenu | État |
 |---|---|---|
 | P1 | Base SQLite, service de calcul dans un processus séparé, API équipe et console, sécurité (codes, cookies signés, console locale), commande `acastrat serveur`, squelette d'interface (connexion, accueil équipe avec résultats publiés, console : mot de passe, création de session, codes, clôture, publication, réouverture) | Fait |
-| P2 | Formulaires de décision étudiants (mix, médias, force commerciale, capacité, R&D, portefeuille, études, journal), contrôle en direct et budget restant | À faire |
+| P2 | Formulaires de décision étudiants (mix, médias, force commerciale, capacité, R&D, portefeuille, études, initiatives, journal), contrôle en direct et budget restant | Fait |
 | P3 | Rapports et études dans l'interface, graphiques (carte perceptuelle, tendances, décomposition, écarts) | À faire |
 | P4 | Console complète : événements, prêts, variables internes, exports, sauvegarde et restauration, WebSocket | À faire |
 | P5 | Lanceur Windows (exécutable, QR code, pare-feu, diagnostic d'isolation Wi-Fi), jalon PP2 | À faire |

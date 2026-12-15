@@ -136,19 +136,26 @@ class PartieMoteur:
         return {f: formulaire_json(formulaire(self.suivi.etats[-1], f, self.registre, self.scenario), self.registre) for f in self.humains()}
 
     def verifier(self, entreprise: str, decisions: Mapping[str, Any], console_t: Sequence[Any]) -> dict[str, Any]:
-        erreur, validation = controler_decisions(self.suivi.etats[-1], entreprise, decisions, self.scenario, self.registre,
-                                                 self.graines, console_t)
+        erreur, resultat = controler_decisions(self.suivi.etats[-1], entreprise, decisions, self.scenario, self.registre,
+                                               self.graines, console_t, detail=True)
         if erreur is not None:
             return {"ok": False, "erreur": {"chemin": erreur.chemin, "message": erreur.message, "details": en_canonique(erreur.details)},
                     "validation": None}
-        return {"ok": True, "erreur": None, "validation": validation_json(validation)}
+        validation, appliquees = resultat
+        return {"ok": True, "erreur": None, "validation": validation_json(validation, appliquees.engagements)}
 
 
-def validation_json(v: Any) -> dict[str, Any]:
+def validation_json(v: Any, engagements: Sequence[Any] = ()) -> dict[str, Any]:
+    """Rapport de l'étape 0 en euros ; `engagements` (lignes après coupes) donne le détail par catégorie."""
+    par_categorie: dict[str, int] = {}
+    for ligne in engagements:
+        par_categorie[ligne.categorie] = par_categorie.get(ligne.categorie, 0) + ligne.montant
     return {
         "budget": v.budget / 100, "engagements_avant": v.engagements_avant / 100, "engagements_apres": v.engagements_apres / 100,
-        "ecretages": en_canonique(v.ecretages), "coupes": en_canonique(v.coupes),
+        "ecretages": en_canonique(v.ecretages),
+        "coupes": [dict(en_canonique(c), montant=c["montant"] / 100) for c in v.coupes],
         "depassement_force_commerciale": v.depassement_force_commerciale / 100,
+        "engagements": {k: x / 100 for k, x in sorted(par_categorie.items())},
     }
 
 

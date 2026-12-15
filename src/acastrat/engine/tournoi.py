@@ -34,8 +34,9 @@ Place = ConfigBot | str | None  # None : équipe humaine (décisions fournies) ;
 
 
 def controler_decisions(precedent: Any, entreprise: str, brut: Mapping[str, Any], scenario: Any, registre: Registre,
-                        graines: Graines, actions_console: Sequence[Any] = ()) -> tuple[ErreurDecision | None, Any]:
-    """Contrôle de l'étape 0 d'un seul jeu de décisions (bouton « Vérifier » du formulaire) : (erreur, validation)."""
+                        graines: Graines, actions_console: Sequence[Any] = (), detail: bool = False) -> tuple[ErreurDecision | None, Any]:
+    """Contrôle de l'étape 0 d'un seul jeu de décisions (bouton « Vérifier » du formulaire) : (erreur, validation).
+    Avec `detail`, la validation est accompagnée des décisions appliquées (engagements après coupes)."""
     d = next(x for x in DECLARATIONS if x.etape == 0)
     periode = precedent.periode + 1
     ctx = Contexte(
@@ -47,6 +48,8 @@ def controler_decisions(precedent: Any, entreprise: str, brut: Mapping[str, Any]
         sortie = d.executer(ctx)
     except ErreurDecision as exc:
         return exc, None
+    if detail:
+        return None, (sortie.validations[entreprise], sortie.decisions_appliquees[entreprise])
     return None, sortie.validations[entreprise]
 
 
