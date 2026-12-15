@@ -38,6 +38,22 @@ def calculer_decompositions(h: Historique, leviers: bool = False) -> dict[int, d
     return sortie
 
 
+def contenu_equipe(h: Historique, vue: Any, alpha: float, profil: str = "master") -> dict[str, Any]:
+    """Ce que l'équipe reçoit en fin de période t, extrait de sa vue 𝓘_{F,t} (et de l'analyse des écarts de ses comptes)."""
+    f, t = vue.entreprise, vue.periode
+    return {
+        "entreprise": f,
+        "periode": t,
+        "actualites": vue.actualites[t],
+        "rapport": vue.rapports[t],
+        "etudes": list(vue.etudes[t]),
+        "decomposition": vue.decompositions[t],
+        "ecarts": m11.analyse_des_ecarts(h, f, t) if t >= 1 else None,
+        "coach": m11.coach(vue, h.registre, profil),
+        "journal": m11.evaluer_journal(vue, t, alpha),
+    }
+
+
 def _json(objet: Any) -> str:
     return json.dumps(en_canonique(objet), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
 
@@ -60,17 +76,7 @@ def ecrire_sorties_equipes(dossier: Path, partie: Any, journal: Mapping[int, Map
         resumes[f] = []
         for vue in vues:
             t = vue.periode
-            contenu = {
-                "entreprise": f,
-                "periode": t,
-                "actualites": vue.actualites[t],
-                "rapport": vue.rapports[t],
-                "etudes": list(vue.etudes[t]),
-                "decomposition": vue.decompositions[t],
-                "ecarts": m11.analyse_des_ecarts(h, f, t) if t >= 1 else None,
-                "coach": m11.coach(vue, partie.registre, profil),
-                "journal": m11.evaluer_journal(vue, t, alpha),
-            }
+            contenu = contenu_equipe(h, vue, alpha, profil)
             (rep / f"periode-{t:02d}.json").write_text(_json(contenu), encoding="utf-8")
             resumes[f].append(contenu)
         (rep / "rapport.md").write_text(rapport_equipe(f, resumes[f]), encoding="utf-8")

@@ -112,6 +112,50 @@ def decision_de_bot(place: Place, vue: VueEquipe, regles: Any) -> DecisionBot:
     raise ValueError(f"place inconnue : {place!r}")
 
 
+@dataclasses.dataclass
+class TourDesBots:
+    """Décisions des bots pour la période suivant le dernier état suivi."""
+
+    decisions: dict[str, DecisionBot]
+    soumises: dict[str, Any]  # jeux acceptés par le contrôle de l'étape 0
+    journal: dict[str, Any]
+    rejets: list[dict[str, Any]]
+    corrections: list[dict[str, Any]]
+
+
+def decisions_des_bots(suivi: SuiviVues, places: Mapping[str, Place], regles: Any, journal: Mapping[int, Mapping[str, Any]],
+                       actions_console: Sequence[Any] = ()) -> TourDesBots:
+    """Chaque bot décide pour t = dernier état + 1 à partir de sa seule vue ; son jeu passe le contrôle de l'étape 0
+    (prix relevé au prix minimal affiché, comme une équipe) ; un jeu rejeté est remplacé par la reconduction."""
+    precedent = suivi.etats[-1]
+    t = precedent.periode + 1
+    tour = TourDesBots({}, {}, {}, [], [])
+    for f in suivi.scenario.ids_entreprises():
+        place = places.get(f)
+        if place is None:
+            continue
+        vue = suivi.vue(f, {p: j[f] for p, j in journal.items() if f in j})
+        d = decision_de_bot(place, vue, regles)
+        tour.decisions[f] = d
+        if not d.decisions:
+            continue  # reconduction par le moteur
+        erreur, _ = controler_decisions(precedent, f, d.decisions, suivi.scenario, suivi.registre, suivi.graines, actions_console)
+        essais = 0
+        while erreur is not None and "prix_minimal" in erreur.details and essais < 5:
+            # comme une équipe : le formulaire affiche le prix minimal, le bot relève son prix et revérifie
+            marque = erreur.chemin.split(".")[1]
+            d.decisions["mix"][marque]["prix"] = round(erreur.details["prix_minimal"] * 1.01 + 0.01, 2)
+            tour.corrections.append({"periode": t, "entreprise": f, "marque": marque, "prix": d.decisions["mix"][marque]["prix"]})
+            erreur, _ = controler_decisions(precedent, f, d.decisions, suivi.scenario, suivi.registre, suivi.graines, actions_console)
+            essais += 1
+        if erreur is not None:
+            tour.rejets.append({"periode": t, "entreprise": f, "chemin": erreur.chemin, "message": str(erreur)})
+            continue  # jeu rejeté : reconduction
+        tour.soumises[f] = d.decisions
+        tour.journal[f] = d.journal
+    return tour
+
+
 def jouer_partie(
     scenario: Any,
     registre: Registre,
@@ -142,30 +186,13 @@ def jouer_partie(
     for t in range(1, nb_periodes + 1):
         precedent = suivi.etats[-1]
         soumises: dict[str, Any] = dict(decisions.get(t, {}))
-        decisions_bots[t] = {}
-        for f in scenario.ids_entreprises():
-            place = places.get(f)
-            if place is None:
-                continue
-            vue = suivi.vue(f, {p: j[f] for p, j in journal.items() if f in j})
-            d = decision_de_bot(place, vue, regles)
-            decisions_bots[t][f] = d
-            if not d.decisions:
-                continue  # reconduction par le moteur
-            erreur, _ = controler_decisions(precedent, f, d.decisions, scenario, registre, graines, actions_console.get(t, ()))
-            essais = 0
-            while erreur is not None and "prix_minimal" in erreur.details and essais < 5:
-                # comme une équipe : le formulaire affiche le prix minimal, le bot relève son prix et revérifie
-                marque = erreur.chemin.split(".")[1]
-                d.decisions["mix"][marque]["prix"] = round(erreur.details["prix_minimal"] * 1.01 + 0.01, 2)
-                corrections.append({"periode": t, "entreprise": f, "marque": marque, "prix": d.decisions["mix"][marque]["prix"]})
-                erreur, _ = controler_decisions(precedent, f, d.decisions, scenario, registre, graines, actions_console.get(t, ()))
-                essais += 1
-            if erreur is not None:
-                rejets.append({"periode": t, "entreprise": f, "chemin": erreur.chemin, "message": str(erreur)})
-                continue  # jeu rejeté : reconduction
-            soumises[f] = d.decisions
-            journal.setdefault(t, {})[f] = d.journal
+        tour = decisions_des_bots(suivi, places, regles, journal, actions_console.get(t, ()))
+        decisions_bots[t] = tour.decisions
+        rejets += tour.rejets
+        corrections += tour.corrections
+        soumises.update(tour.soumises)
+        if tour.journal:
+            journal.setdefault(t, {}).update(tour.journal)
         if rappel is not None:
             soumises = dict(rappel(t, soumises))
         soumises_par_periode[t] = soumises

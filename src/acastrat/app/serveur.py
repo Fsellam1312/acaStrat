@@ -1,0 +1,320 @@
+"""Serveur HTTP : API REST des équipes et de la console, interface statique, sur un seul port (ADR-002, ADR-006).
+
+- Équipes : `/api/v1/equipe/...`. L'entreprise est déduite du jeton signé (cookie `HttpOnly`), jamais d'un paramètre.
+  Les rapports servis sont les sorties d'équipe calculées à partir de la seule vue 𝓘_{F,t}.
+- Console : `/api/v1/console/...`, accessible depuis le poste de l'enseignant seulement (adresses de `hotes_console`),
+  avec mot de passe (défini à la première connexion).
+- Toute écriture exige l'en-tête `X-Acastrat: 1` (protection contre les requêtes intersites).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import socket
+from collections.abc import AsyncIterator
+from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from ..engine.registre import chemin_registre_par_defaut
+from .base import Base
+from .securite import (
+    LimiteTentatives,
+    empreinte_code,
+    hacher_mot_de_passe,
+    normaliser_code,
+    nouveau_secret,
+    signer,
+    verifier,
+    verifier_mot_de_passe,
+)
+from .service import ErreurService, Service
+
+COOKIE_EQUIPE, COOKIE_CONSOLE = "acastrat_equipe", "acastrat_console"
+ENTETE_ECRITURE = "x-acastrat"
+STATIQUE = Path(__file__).parent / "static"
+
+
+@dataclasses.dataclass
+class Config:
+    base: Path | str = "donnees/acastrat.sqlite"
+    scenarios: Path = Path("scenarios")
+    registre: Path | None = None
+    hotes_console: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
+    processus: bool = True  # calculs dans un processus séparé (False : fil d'exécution, pour les tests)
+
+
+# -- corps des requêtes ------------------------------------------------------------------------
+class Connexion(BaseModel):
+    code: str = Field(min_length=4, max_length=32)
+    pseudo: str = Field(default="", max_length=40)
+
+
+class Brouillon(BaseModel):
+    version: int
+    decisions: dict[str, Any]
+    journal: dict[str, Any] | None = None
+
+
+class Decisions(BaseModel):
+    decisions: dict[str, Any]
+
+
+class Version(BaseModel):
+    version: int
+
+
+class MotDePasse(BaseModel):
+    mot_de_passe: str = Field(min_length=6, max_length=200)
+
+
+class NouvelleSession(BaseModel):
+    nom: str = Field(min_length=1, max_length=80)
+    scenario: str
+    periodes: int = Field(ge=1, le=20)
+    graine: int | None = None
+    places: dict[str, str]  # entreprise -> "humain" | "volume:normal" | "reconduction" …
+
+
+class Action(BaseModel):
+    action: dict[str, Any]
+
+
+def adresses_locales() -> list[str]:
+    """Adresses IPv4 du poste sur le réseau local (pour les équipes)."""
+    adresses = set()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # aucune donnée envoyée : choisit l'interface de sortie
+            adresses.add(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        adresses |= {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+    except OSError:
+        pass
+    return sorted(a for a in adresses if not a.startswith("127."))
+
+
+def creer_app(config: Config | None = None, executeur: Executor | None = None) -> FastAPI:
+    config = config or Config()
+    registre_texte = Path(config.registre or chemin_registre_par_defaut()).read_text(encoding="utf-8")
+
+    @contextlib.asynccontextmanager
+    async def cycle(app: FastAPI) -> AsyncIterator[None]:
+        base = Base(config.base)
+        if base.parametre("secret") is None:
+            base.definir_parametre("secret", nouveau_secret())
+        ex = executeur
+        propre = ex is None
+        if ex is None:
+            if config.processus:
+                import multiprocessing
+
+                ex = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+            else:
+                ex = ThreadPoolExecutor(max_workers=1)
+        app.state.service = Service(base, ex, Path(config.scenarios), registre_texte)
+        app.state.service.reprise()
+        app.state.secret = base.parametre("secret")
+        app.state.limite = LimiteTentatives()
+        try:
+            yield
+        finally:
+            if propre:
+                ex.shutdown(wait=False, cancel_futures=True)
+            base.fermer()
+
+    app = FastAPI(title="acaStrat", version="1", lifespan=cycle, docs_url=None, redoc_url=None)
+
+    @app.exception_handler(ErreurService)
+    async def _erreur(_: Request, exc: ErreurService) -> JSONResponse:
+        return JSONResponse({"detail": exc.message, "erreur": exc.details}, status_code=exc.statut)
+
+    def service(request: Request) -> Service:
+        return request.app.state.service
+
+    def ecriture(request: Request) -> None:
+        if request.headers.get(ENTETE_ECRITURE) != "1":
+            raise HTTPException(403, "en-tête X-Acastrat manquant")
+
+    def cookie(reponse: Response, nom: str, valeur: str) -> None:
+        reponse.set_cookie(nom, valeur, httponly=True, samesite="strict", max_age=60 * 60 * 24 * 30)
+
+    # -- équipe ---------------------------------------------------------------------------------
+    def equipe(request: Request) -> tuple[Any, str, str]:
+        charge = verifier(request.app.state.secret, request.cookies.get(COOKIE_EQUIPE))
+        if charge is None:
+            raise HTTPException(401, "connectez-vous avec le code de votre équipe")
+        svc = service(request)
+        s = svc.base.session(charge["s"])
+        e = svc.base.equipe(charge["s"], charge["f"]) if s is not None else None
+        if s is None or not s["active"] or e is None or empreinte_code(e["code"]) != charge["c"]:
+            raise HTTPException(401, "session terminée ou code renouvelé : reconnectez-vous")
+        return s, charge["f"], charge.get("p") or ""
+
+    @app.post("/api/v1/equipe/connexion", dependencies=[Depends(ecriture)])
+    async def connexion_equipe(corps: Connexion, request: Request, reponse: Response) -> dict[str, Any]:
+        client = request.client.host if request.client else "?"
+        limite: LimiteTentatives = request.app.state.limite
+        if limite.bloque(client):
+            raise HTTPException(429, "trop de tentatives : patientez une minute")
+        e = service(request).base.equipe_par_code(normaliser_code(corps.code))
+        if e is None:
+            limite.echec(client)
+            raise HTTPException(401, "code d'équipe inconnu")
+        pseudo = corps.pseudo.strip()[:40]
+        cookie(reponse, COOKIE_EQUIPE, signer(request.app.state.secret,
+                                              {"s": e["session_id"], "f": e["entreprise"], "c": empreinte_code(e["code"]), "p": pseudo}))
+        return {"entreprise": e["entreprise"], "nom": e["nom"]}
+
+    @app.post("/api/v1/equipe/deconnexion", dependencies=[Depends(ecriture)])
+    async def deconnexion_equipe(reponse: Response) -> dict[str, bool]:
+        reponse.delete_cookie(COOKIE_EQUIPE)
+        return {"ok": True}
+
+    @app.get("/api/v1/equipe/etat")
+    async def etat_equipe(request: Request) -> dict[str, Any]:
+        s, f, pseudo = equipe(request)
+        return {**service(request).etat_equipe(s, f), "pseudo": pseudo}
+
+    @app.get("/api/v1/equipe/formulaire")
+    async def formulaire(request: Request) -> dict[str, Any]:
+        s, f, _ = equipe(request)
+        return service(request).formulaire(s, f)
+
+    @app.put("/api/v1/equipe/formulaire", dependencies=[Depends(ecriture)])
+    async def enregistrer(corps: Brouillon, request: Request) -> dict[str, Any]:
+        s, f, pseudo = equipe(request)
+        return service(request).enregistrer(s, f, corps.version, corps.decisions, corps.journal, pseudo or None)
+
+    @app.post("/api/v1/equipe/verifier", dependencies=[Depends(ecriture)])
+    async def verifier_decisions(corps: Decisions, request: Request) -> dict[str, Any]:
+        s, f, _ = equipe(request)
+        return await service(request).verifier(s, f, corps.decisions)
+
+    @app.post("/api/v1/equipe/soumettre", dependencies=[Depends(ecriture)])
+    async def soumettre(corps: Version, request: Request) -> dict[str, Any]:
+        s, f, pseudo = equipe(request)
+        return await service(request).soumettre(s, f, corps.version, pseudo or None)
+
+    @app.get("/api/v1/equipe/rapports")
+    async def rapports(request: Request) -> dict[str, Any]:
+        s, f, _ = equipe(request)
+        return {"periodes": service(request).rapports(s, f)}
+
+    @app.get("/api/v1/equipe/rapports/{t}")
+    async def rapport(t: int, request: Request) -> Any:
+        s, f, _ = equipe(request)
+        return service(request).rapport(s, f, t)
+
+    # -- console ---------------------------------------------------------------------------------
+    def poste_local(request: Request) -> None:
+        if (request.client.host if request.client else None) not in config.hotes_console:
+            raise HTTPException(403, "la console n'est accessible que depuis le poste de l'enseignant")
+
+    def enseignant(request: Request) -> None:
+        poste_local(request)
+        charge = verifier(request.app.state.secret, request.cookies.get(COOKIE_CONSOLE))
+        stocke = service(request).base.parametre("mot_de_passe")
+        if charge is None or stocke is None or charge.get("role") != "console" or charge.get("m") != stocke[-12:]:
+            raise HTTPException(401, "connexion de l'enseignant requise")
+
+    @app.get("/api/v1/console/acces", dependencies=[Depends(poste_local)])
+    async def acces(request: Request) -> dict[str, bool]:
+        stocke = service(request).base.parametre("mot_de_passe")
+        try:
+            enseignant(request)
+            connecte = True
+        except HTTPException:
+            connecte = False
+        return {"mot_de_passe_defini": stocke is not None, "connecte": connecte}
+
+    @app.post("/api/v1/console/mot-de-passe", dependencies=[Depends(poste_local), Depends(ecriture)])
+    async def definir_mot_de_passe(corps: MotDePasse, request: Request, reponse: Response) -> dict[str, bool]:
+        base = service(request).base
+        if base.parametre("mot_de_passe") is not None:
+            raise HTTPException(409, "mot de passe déjà défini")
+        base.definir_parametre("mot_de_passe", hacher_mot_de_passe(corps.mot_de_passe))
+        cookie(reponse, COOKIE_CONSOLE, signer(request.app.state.secret, {"role": "console", "m": base.parametre("mot_de_passe")[-12:]}))
+        return {"ok": True}
+
+    @app.post("/api/v1/console/connexion", dependencies=[Depends(poste_local), Depends(ecriture)])
+    async def connexion_console(corps: MotDePasse, request: Request, reponse: Response) -> dict[str, bool]:
+        base = service(request).base
+        stocke = base.parametre("mot_de_passe")
+        if not verifier_mot_de_passe(corps.mot_de_passe, stocke):
+            raise HTTPException(401, "mot de passe incorrect")
+        cookie(reponse, COOKIE_CONSOLE, signer(request.app.state.secret, {"role": "console", "m": stocke[-12:]}))
+        return {"ok": True}
+
+    console = [Depends(enseignant)]
+    console_ecriture = [Depends(enseignant), Depends(ecriture)]
+
+    @app.get("/api/v1/console/etat", dependencies=console)
+    async def etat_console(request: Request) -> dict[str, Any]:
+        etat = service(request).etat_console()
+        port = request.url.port or 80
+        etat["adresses"] = [f"http://{a}:{port}/" for a in adresses_locales()]
+        return etat
+
+    @app.get("/api/v1/console/scenarios/{nom}", dependencies=console)
+    async def scenario(nom: str, request: Request) -> dict[str, Any]:
+        return service(request).scenario(nom)
+
+    @app.post("/api/v1/console/sessions", dependencies=console_ecriture)
+    async def creer_session(corps: NouvelleSession, request: Request) -> dict[str, Any]:
+        return await service(request).creer_session(corps.nom, corps.scenario, corps.periodes, corps.places, corps.graine)
+
+    @app.post("/api/v1/console/periode/cloturer", dependencies=console_ecriture)
+    async def cloturer(request: Request) -> dict[str, Any]:
+        return await service(request).cloturer()
+
+    @app.post("/api/v1/console/periode/rouvrir", dependencies=console_ecriture)
+    async def rouvrir(request: Request) -> dict[str, Any]:
+        return service(request).rouvrir()
+
+    @app.post("/api/v1/console/periode/publier", dependencies=console_ecriture)
+    async def publier(request: Request) -> dict[str, Any]:
+        return service(request).publier()
+
+    @app.post("/api/v1/console/actions", dependencies=console_ecriture)
+    async def ajouter_action(corps: Action, request: Request) -> dict[str, Any]:
+        return service(request).ajouter_action(corps.action)
+
+    @app.post("/api/v1/console/equipes/{entreprise}/code", dependencies=console_ecriture)
+    async def renouveler_code(entreprise: str, request: Request) -> dict[str, Any]:
+        return service(request).renouveler_code(entreprise)
+
+    @app.get("/api/v1/console/rapports/{t}/{entreprise}", dependencies=console)
+    async def rapport_console(t: int, entreprise: str, request: Request) -> Any:
+        return service(request).rapport_console(t, entreprise)
+
+    @app.get("/api/v1/console/manifeste", dependencies=console)
+    async def manifeste(request: Request) -> Any:
+        return service(request).manifeste()
+
+    # -- interface ---------------------------------------------------------------------------------
+    @app.get("/ping")
+    async def ping() -> dict[str, str]:
+        return {"acastrat": "ok"}
+
+    if (STATIQUE / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=STATIQUE / "assets"), name="assets")
+
+    @app.get("/{chemin:path}", include_in_schema=False)
+    async def interface(chemin: str) -> Any:
+        if chemin.startswith("api/"):
+            raise HTTPException(404, "route inconnue")
+        index = STATIQUE / "index.html"
+        if not index.is_file():
+            return JSONResponse({"detail": "interface non compilée (web/ : npm run build)"}, status_code=503)
+        return FileResponse(index, headers={"Cache-Control": "no-store"})
+
+    return app

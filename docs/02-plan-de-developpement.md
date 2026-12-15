@@ -115,6 +115,16 @@ Chaque incrément est livré avec ses tests et un rapport Markdown/Excel génér
 - Lanceur Windows : IP locale, QR code, vérification du pare-feu, diagnostic d'isolation Wi-Fi.
 - **Jalon PP2** : partie à blanc sur routeur de voyage avec 30 clients simulés, coupure Wi-Fi et arrêt brutal du serveur.
 
+Incréments (D30) :
+
+| Incrément | Contenu | État |
+|---|---|---|
+| P1 | Base SQLite, service de calcul dans un processus séparé, API équipe et console, sécurité (codes, cookies signés, console locale), commande `acastrat serveur`, squelette d'interface (connexion, accueil équipe avec résultats publiés, console : mot de passe, création de session, codes, clôture, publication, réouverture) | Fait |
+| P2 | Formulaires de décision étudiants (mix, médias, force commerciale, capacité, R&D, portefeuille, études, journal), contrôle en direct et budget restant | À faire |
+| P3 | Rapports et études dans l'interface, graphiques (carte perceptuelle, tendances, décomposition, écarts) | À faire |
+| P4 | Console complète : événements, prêts, variables internes, exports, sauvegarde et restauration, WebSocket | À faire |
+| P5 | Lanceur Windows (exécutable, QR code, pare-feu, diagnostic d'isolation Wi-Fi), jalon PP2 | À faire |
+
 ## 8. Phase 4 — Pilote
 
 Une classe de Master, 6 à 8 tours. Observation, questionnaire, analyse des journaux de décisions, ajustements, puis rédaction des manuels étudiant et enseignant.

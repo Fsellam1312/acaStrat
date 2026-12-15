@@ -5,10 +5,12 @@ description = "Simulation de stratÃ©gie marketing pour l'enseignement (moteur dÃ
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115",
     "numpy>=2.1",
     "openpyxl>=3.1",
     "pyyaml>=6.0",
     "scipy>=1.14",
+    "uvicorn>=0.32",
 ]
 
 [project.scripts]
@@ -18,6 +20,7 @@ acastrat = "acastrat.outils.cli:main"
 dev = [
     "pytest>=8.3",
     "hypothesis>=6.120",
+    "httpx>=0.28",
 ]
 
 [build-system]
@@ -30,3 +33,4 @@ packages = ["src/acastrat"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

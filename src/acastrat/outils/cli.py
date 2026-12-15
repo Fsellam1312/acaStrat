@@ -5,6 +5,7 @@
     acastrat tournoi --scenario S.yaml --parties 100 --periodes 8 [--composition rotation|niveaux|fixe] --sortie DOSSIER
     acastrat papier preparer --scenario S.yaml --periodes 8 --graine G [--bots F2=volume:normal,…] --partie DOSSIER
     acastrat papier tour --partie DOSSIER
+    acastrat serveur [--port 8000] [--donnees DOSSIER]
 
 `papier` : partie sur classeurs Excel (jalon PP1), voir `outils/papier.py`.
 
@@ -503,6 +504,22 @@ def commande_papier_tour(args: argparse.Namespace) -> int:
     return 0
 
 
+def commande_serveur(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from ..app.serveur import Config, adresses_locales, creer_app
+
+    donnees = Path(args.donnees)
+    config = Config(base=donnees / "acastrat.sqlite", scenarios=Path(args.scenarios),
+                    registre=Path(args.registre) if args.registre else None)
+    print(f"acaStrat {__version__} — serveur de partie")
+    print(f"Console de l'enseignant (sur ce poste seulement) : http://127.0.0.1:{args.port}/console")
+    for a in adresses_locales():
+        print(f"Adresse à donner aux équipes : http://{a}:{args.port}/")
+    uvicorn.run(creer_app(config), host=args.hote, port=args.port, log_level="warning")
+    return 0
+
+
 def construire_analyseur() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acastrat", description="Moteur de simulation acaStrat")
     p.add_argument("--version", action="version", version=f"acaStrat {__version__}")
@@ -551,6 +568,14 @@ def construire_analyseur() -> argparse.ArgumentParser:
     pt = ps.add_parser("tour", help="relit les classeurs de la période, simule, écrit les rapports et les classeurs suivants")
     pt.add_argument("--partie", required=True)
     pt.set_defaults(fonction=commande_papier_tour)
+
+    sv = sous.add_parser("serveur", help="serveur de partie en réseau local (interface des équipes et console)")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--hote", default="0.0.0.0", help="interface d'écoute (0.0.0.0 : tout le réseau local)")
+    sv.add_argument("--donnees", default="donnees", help="dossier de la base de données")
+    sv.add_argument("--scenarios", default="scenarios", help="dossier des scénarios proposés à la console")
+    sv.add_argument("--registre", help="registre des paramètres (par défaut : docs/07-registre-parametres.yaml)")
+    sv.set_defaults(fonction=commande_serveur)
     return p
 
 
