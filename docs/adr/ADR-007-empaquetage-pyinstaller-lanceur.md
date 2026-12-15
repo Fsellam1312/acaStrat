@@ -1,6 +1,6 @@
 # ADR-007 — PyInstaller en mode dossier et lanceur Tkinter
 
-- **Statut** : proposé (2026-12-14), à valider avec `09-architecture.md`.
+- **Statut** : proposé (2026-12-14) ; amendé par D35 (2026-12-15) : le lanceur graphique Tkinter est remplacé par une fenêtre de texte et l'onglet « Salle et réseau » de la console ; `segno` produit le QR code en SVG pour la console.
 
 ## Contexte
 

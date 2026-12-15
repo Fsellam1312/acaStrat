@@ -24,6 +24,8 @@ Le développement suit les incréments de `docs/02-plan-de-developpement.md` :
 - **Jalon PP1** (partie papier) : commandes `papier preparer` et `papier tour` ; classeur Excel de décisions prérempli par équipe et par période, relu et contrôlé avant simulation (erreurs rapportées à la feuille et à la cellule) ; rapport d'équipe Excel ; bots pour les autres entreprises ; partie rejouable. Guide d'animation et questionnaire dans `docs/pp1/`.
 - **P1** (plateforme en réseau local, premier incrément) : serveur `acastrat serveur` (API, base SQLite, calculs dans un processus séparé, reprise après redémarrage) ; les étudiants se connectent depuis leur navigateur avec le code de leur entreprise ; console de l'enseignant sur son poste (création de session avec équipes et bots, codes, clôture et simulation, publication, réouverture). Les formulaires de décision détaillés arrivent en P2.
 - **P2** (décisions dans le navigateur) : huit onglets (marques et publicité, force commerciale, capacité, R&D, portefeuille, études, initiatives, journal de prévisions) ; enregistrement automatique partagé par l'équipe ; contrôle par le serveur à chaque enregistrement (erreur signalée sur le champ et l'onglet, prix ajustés par les règles, coupes budgétaires) ; panneau de budget détaillé par poste ; remise des décisions.
+- **P4** (console complète) : événements et prêts contrôlés par le moteur, résultats internes, exports Excel et manifeste, sauvegardes automatiques et restauration, mises à jour en temps réel.
+- **P5** (poste de l'enseignant) : `acaStrat.exe` pour Windows, construit et contrôlé automatiquement ; onglet « Salle et réseau » (adresse et QR code à projeter, pare-feu, test du réseau depuis un téléphone, appareils connectés) ; jalon PP2 scripté, 30 et 60 clients (`docs/pp2/`).
 - **P3** (résultats dans le navigateur) : huit onglets par période publiée (synthèse et classement, marchés et environnement, études, comptes, opérations, R&D, analyse, tendances) ; les 14 études en tableaux croisés filtrables avec marge d'erreur au survol ; carte perceptuelle ; décomposition causale et analyse des écarts en barres ; prévisions comparées au réalisé ; courbes d'évolution par entreprise et par marque.
 
 ## Démarrage rapide
@@ -49,7 +51,11 @@ uv run acastrat papier tour --partie parties/pp1
 
 ## Partie en réseau local
 
-Tous les postes sont sur le même Wi-Fi. Sur le poste de l'enseignant :
+Tous les postes sont sur le même Wi-Fi.
+
+**Sous Windows, sans rien installer** : téléchargez l'exécutable depuis l'onglet *Actions* du dépôt GitHub (dernière exécution réussie de « Exécutable Windows », artefact `acaStrat-windows`), décompressez-le, puis double-cliquez sur `acaStrat.exe` (détails dans `LISEZMOI.txt`, à côté de l'exécutable). La console s'ouvre dans le navigateur ; les données et sauvegardes sont dans `Documents\acaStrat`. Avant le premier cours, faites la répétition de `docs/pp2/repetition-en-salle.md`.
+
+**Depuis les sources** (Windows, macOS, Linux), sur le poste de l'enseignant :
 
 ```bash
 uv run acastrat serveur            # options : --port 8000 --donnees donnees --scenarios scenarios
@@ -57,11 +63,13 @@ uv run acastrat serveur            # options : --port 8000 --donnees donnees --s
 
 Le serveur affiche deux adresses : la console de l'enseignant (`http://127.0.0.1:8000/console`, utilisable sur ce poste seulement) et l'adresse à donner aux étudiants (`http://<adresse IP du poste>:8000/`). Au premier lancement, la console demande de choisir un mot de passe. Créez la session (scénario, nombre de périodes, équipe ou bot pour chaque entreprise), puis distribuez les codes d'équipe affichés. Pour une classe, choisissez le scénario `classe-depart-identique` : 5 entreprises qui partent à égalité stricte, aux montants calibrés (voir `docs/calibration/rapport-v0.1.md`) ; `test-minimal` sert aux tests du moteur. La partie est enregistrée dans `donnees/acastrat.sqlite` et reprend après un redémarrage.
 
-La console a quatre onglets. **Partie** : codes, clôture, publication, réouverture. **Événements et prêts** : annoncez un événement (réglementation, génération de GPU, conjoncture…) ou accordez un prêt pour la période en cours ; le moteur contrôle chaque action à l'ajout, et un prêt apparaît aussitôt dans le budget de l'équipe. **Résultats internes** : les valeurs exactes du moteur, que les équipes n'estiment que par leurs études, et le raisonnement des bots. **Exports et sauvegardes** : classeur Excel de la partie et de chaque équipe, manifeste rejouable, sauvegardes. Les écrans des équipes et de la console se mettent à jour d'eux-mêmes.
+La console a cinq onglets. **Partie** : codes, clôture, publication, réouverture. **Salle et réseau** : adresse et QR code à projeter (affichage plein écran), test du réseau depuis un téléphone, règle du pare-feu de Windows en un clic, appareils connectés par équipe. **Événements et prêts** : annoncez un événement (réglementation, génération de GPU, conjoncture…) ou accordez un prêt pour la période en cours ; le moteur contrôle chaque action à l'ajout, et un prêt apparaît aussitôt dans le budget de l'équipe. **Résultats internes** : les valeurs exactes du moteur, que les équipes n'estiment que par leurs études, et le raisonnement des bots. **Exports et sauvegardes** : classeur Excel de la partie et de chaque équipe, manifeste rejouable, sauvegardes. Les écrans des équipes et de la console se mettent à jour d'eux-mêmes.
 
 Une sauvegarde est faite automatiquement à chaque publication dans `donnees/sauvegardes` (les 30 dernières sont gardées). Pour changer de poste ou revenir en arrière, téléchargez une sauvegarde puis restaurez-la depuis l'onglet « Exports et sauvegardes » (ou depuis l'écran d'accueil de la console) ; l'état courant est sauvegardé avant toute restauration.
 
-Si les étudiants n'atteignent pas l'adresse : autorisez Python dans le pare-feu de Windows (réseau privé) et vérifiez que le Wi-Fi n'isole pas les appareils entre eux (fréquent sur les réseaux d'établissement ou « invités » ; un routeur de voyage ou un partage de connexion règle le problème).
+Si les étudiants n'atteignent pas l'adresse : autorisez acaStrat dans le pare-feu (onglet « Salle et réseau ») et vérifiez que le Wi-Fi n'isole pas les appareils entre eux (fréquent sur les réseaux d'établissement ou « invités » ; un routeur de voyage ou un partage de connexion règle le problème).
+
+Lanceur depuis les sources : `uv run acastrat-lanceur` (port libre, ouverture de la console ; `--verifier` joue une période de contrôle). Construire l'exécutable soi-même, sous Windows : `uv sync --group paquet` puis `uv run --group paquet pyinstaller --noconfirm tools/windows/acaStrat.spec` (résultat dans `dist/acaStrat/`). Partie à blanc scriptée (jalon PP2) : `uv run python tools/pp2/charge.py --clients 30`.
 
 L'interface est déjà compilée dans `src/acastrat/app/static/`. Pour la modifier : `cd web && npm install && npm run build` (Node 20 ou plus).
 

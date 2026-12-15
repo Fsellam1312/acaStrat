@@ -124,7 +124,7 @@ Incréments (D30) :
 | P3 | Rapports et études dans l'interface, graphiques (carte perceptuelle, tendances, décomposition, écarts) | Fait |
 | C1 | Calibration du scénario de classe (D33) : départ identique à 5 entreprises, coûts du calcul et budgets ; premier relevé des critères d'équilibre (`docs/calibration/rapport-v0.1.md`) | Fait (équilibre des stratégies à poursuivre) |
 | P4 | Console complète (D34) : événements, prêts, résultats internes, exports, sauvegarde et restauration, temps réel (flux SSE) | Fait |
-| P5 | Lanceur Windows (exécutable, QR code, pare-feu, diagnostic d'isolation Wi-Fi), jalon PP2 | À faire |
+| P5 | Lanceur Windows (D35) : `acaStrat.exe` construit et contrôlé par GitHub Actions, onglet « Salle et réseau » (QR code, pare-feu, test du réseau, appareils connectés), jalon PP2 scripté (`docs/pp2/`) | Fait (répétition dans la salle réelle à faire) |
 
 ## 8. Phase 4 — Pilote
 
