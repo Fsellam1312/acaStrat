@@ -48,17 +48,23 @@ function Connexion() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["equipe"] }),
   });
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-8 p-6">
+      <div className="text-center">
+        <div className="font-mono text-xs uppercase tracking-[0.3em] text-accent-300">Simulation de stratégie marketing</div>
+        <h1 className="mt-3 text-5xl font-bold tracking-tight sm:text-6xl"><span className="degrade">acaStrat</span></h1>
+        <p className="mx-auto mt-3 max-w-md text-sm text-slate-500">
+          Votre entreprise d'assistants d'IA affronte celles de vos camarades sur deux marchés : Dialoq et Codeq.
+        </p>
+      </div>
       <form
-        className="carte w-full max-w-sm space-y-4"
+        className="carte w-full max-w-sm space-y-4 shadow-[0_0_60px_rgb(91_92_240/0.18)]"
         onSubmit={(e) => {
           e.preventDefault();
           connexion.mutate();
         }}
       >
         <div>
-          <span className="rounded bg-accent-600 px-2 py-1 text-sm font-bold text-white">acaStrat</span>
-          <h1 className="mt-4 text-lg font-semibold">Connexion de votre équipe</h1>
+          <h2 className="text-lg font-semibold text-slate-900">Connexion de votre équipe</h2>
           <p className="text-sm text-slate-500">Le code d'équipe vous est remis par l'enseignant.</p>
         </div>
         <div>
@@ -106,7 +112,7 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
         <div className="flex gap-2">
           {([["decisions", `Décisions de la période ${etat.periode}`], ["resultats", "Résultats"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setVue(k)}
-              className={`rounded-md px-4 py-2 text-sm font-medium ${vueActive === k ? "bg-accent-600 text-white" : "bg-white text-slate-700 shadow-sm hover:bg-slate-50"}`}>
+              className={`rounded-md px-4 py-2 text-sm font-medium ${vueActive === k ? "bg-accent-600 text-white shadow-[0_0_20px_rgb(91_92_240/0.4)]" : "border border-white/[0.07] bg-surface/70 text-slate-700 hover:bg-slate-100"}`}>
               {l}
             </button>
           ))}

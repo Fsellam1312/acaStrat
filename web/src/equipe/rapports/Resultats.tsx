@@ -58,11 +58,11 @@ export function Resultats({ entreprise, publiee }: { entreprise: string; publiee
 
   return (
     <section className="carte">
-      <div className="-mx-5 -mt-5 mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 px-3 pt-2">
-        <nav className="flex flex-wrap gap-1">
+      <div className="-mx-4 -mt-4 mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.07] px-3 pt-1 sm:-mx-5 sm:-mt-5">
+        <nav className="flex max-w-full gap-1 overflow-x-auto">
           {ONGLETS.map(([k, l]) => (
             <button key={k} onClick={() => setOnglet(k)}
-              className={`rounded-t-md px-3 py-2 text-sm font-medium ${onglet === k ? "-mb-px border border-slate-200 border-b-white bg-white text-accent-700" : "text-slate-600 hover:text-slate-900"}`}>
+              className={`onglet ${onglet === k ? "onglet-actif" : ""}`}>
               {l}
               {k === "etudes" && donnees && donnees.etudes.length > 0 && (
                 <span className="ml-1.5 rounded-full bg-accent-100 px-1.5 text-xs text-accent-700">{donnees.etudes.length}</span>

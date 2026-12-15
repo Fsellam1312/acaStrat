@@ -42,7 +42,7 @@ function Authentification({ premiere }: { premiere: boolean }) {
     <div className="flex min-h-screen items-center justify-center p-6">
       <form className="carte w-full max-w-sm space-y-4" onSubmit={(e) => { e.preventDefault(); action.mutate(); }}>
         <div>
-          <span className="rounded bg-accent-600 px-2 py-1 text-sm font-bold text-white">acaStrat</span>
+          <span className="logo">acaStrat</span>
           <h1 className="mt-4 text-lg font-semibold">Console de l'enseignant</h1>
           <p className="text-sm text-slate-500">{premiere ? "Première utilisation : choisissez un mot de passe (6 caractères au moins)." : "Saisissez votre mot de passe."}</p>
         </div>
@@ -92,7 +92,7 @@ function Tableau() {
             <nav className="flex flex-wrap gap-2">
               {VUES.map(([k, l]) => (
                 <button key={k} onClick={() => setVue(k)}
-                  className={`rounded-md px-4 py-2 text-sm font-medium ${vue === k ? "bg-accent-600 text-white" : "bg-white text-slate-700 shadow-sm hover:bg-slate-50"}`}>
+                  className={`rounded-md px-4 py-2 text-sm font-medium ${vue === k ? "bg-accent-600 text-white shadow-[0_0_20px_rgb(91_92_240/0.4)]" : "border border-white/[0.07] bg-surface/70 text-slate-700 hover:bg-slate-100"}`}>
                   {l}
                 </button>
               ))}

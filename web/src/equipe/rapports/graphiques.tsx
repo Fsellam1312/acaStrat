@@ -4,11 +4,13 @@
 import { useState, type ReactNode } from "react";
 
 // Palette catégorielle validée (ordre fixe, sûr pour les daltonismes en séries adjacentes).
-export const COULEURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
-export const GRIS = "#94a3b8";
-const ENCRE = "#334155";
-const ENCRE_SECONDAIRE = "#64748b";
-const GRILLE = "#e2e8f0";
+// Palette catégorielle validée sur la surface sombre #0e1424 (contraste, daltonismes, écart entre voisines).
+export const COULEURS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+export const GRIS = "#6c7a9a";
+const ENCRE = "#e0e6f2";
+const ENCRE_SECONDAIRE = "#8b97b4";
+const GRILLE = "#232d45";
+const SURFACE = "#0e1424";
 
 /** Couleur d'une entreprise : rang de son identifiant parmi toutes les entreprises (stable d'un graphique à l'autre). */
 export function couleurEntreprise(entreprises: string[], f: string) {
@@ -64,7 +66,7 @@ export function Courbes({ series, periodes, format, hauteur = 240 }: {
             <g key={s.id}>
               <path d={chemin} fill="none" stroke={s.couleur} strokeWidth={s.epaisseur ?? 2} strokeLinejoin="round" strokeLinecap="round" />
               {pts.map((p, i) => p && (
-                <circle key={i} cx={p[0]} cy={p[1]} r={survol === i ? 4.5 : 3} fill={s.couleur} stroke="#fff" strokeWidth={1.5} />
+                <circle key={i} cx={p[0]} cy={p[1]} r={survol === i ? 4.5 : 3} fill={s.couleur} stroke={SURFACE} strokeWidth={1.5} />
               ))}
               {series.length <= 4 && dernier && (
                 <text x={dernier[0] + 8} y={dernier[1] + 4} fontSize={11} fill={ENCRE}>{s.nom}</text>
@@ -78,7 +80,7 @@ export function Courbes({ series, periodes, format, hauteur = 240 }: {
         ))}
       </svg>
       {survol != null && (
-        <div className="pointer-events-none absolute top-2 z-10 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md"
+        <div className="pointer-events-none absolute top-2 z-10 rounded-md border border-white/10 bg-surface-haute/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
           style={{ left: `${Math.min(70, (x(survol) / L) * 100 + 2)}%` }}>
           <div className="mb-1 font-semibold">Période {periodes[survol]}</div>
           {series.map((s) => (
@@ -115,7 +117,7 @@ export function Carte({ points, axeX, axeY }: { points: Point[]; axeX: string; a
   const py = (v: number) => T - m - ((v + etendue) / (2 * etendue)) * (T - 2 * m);
   return (
     <svg viewBox={`0 0 ${T} ${T}`} className="mx-auto w-full max-w-[560px]" role="img">
-      <rect x={m} y={m} width={T - 2 * m} height={T - 2 * m} fill="#f8fafc" stroke={GRILLE} />
+      <rect x={m} y={m} width={T - 2 * m} height={T - 2 * m} fill="#131a2c" stroke={GRILLE} />
       <line x1={px(0)} x2={px(0)} y1={m} y2={T - m} stroke={GRILLE} strokeWidth={1.5} />
       <line x1={m} x2={T - m} y1={py(0)} y2={py(0)} stroke={GRILLE} strokeWidth={1.5} />
       <text x={T - m} y={py(0) - 6} textAnchor="end" fontSize={11} fill={ENCRE_SECONDAIRE}>{axeX} →</text>
@@ -130,7 +132,7 @@ export function Carte({ points, axeX, axeY }: { points: Point[]; axeX: string; a
       ))}
       {points.filter((p) => p.type === "marque").map((p) => (
         <g key={p.id}>
-          <circle cx={px(p.x)} cy={py(p.y)} r={5.5} fill={p.couleur} stroke="#fff" strokeWidth={2}>
+          <circle cx={px(p.x)} cy={py(p.y)} r={5.5} fill={p.couleur} stroke={SURFACE} strokeWidth={2}>
             <title>{`${p.nom}${p.detail ? ` (${p.detail})` : ""} : ${p.x.toFixed(2)} ; ${p.y.toFixed(2)}`}</title>
           </circle>
           <text x={px(p.x) + 8} y={py(p.y) - 6} fontSize={11} fontWeight={600} fill={ENCRE}>{p.nom}</text>

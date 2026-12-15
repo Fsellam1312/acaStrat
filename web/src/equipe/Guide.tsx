@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 function Partie({ titre, children }: { titre: string; children: ReactNode }) {
   return (
     <section className="break-inside-avoid space-y-2">
-      <h2 className="text-base font-semibold text-accent-700">{titre}</h2>
+      <h2 className="text-base font-semibold degrade w-fit">{titre}</h2>
       <div className="space-y-2 text-sm leading-relaxed text-slate-700">{children}</div>
     </section>
   );
@@ -23,11 +23,11 @@ const ONGLETS_DECISION: [string, ReactNode][] = [
 
 export function Guide() {
   return (
-    <div className="min-h-screen bg-white">
-      <main className="mx-auto max-w-4xl space-y-6 p-4 sm:p-8 print:p-0">
+    <div className="min-h-screen">
+      <main className="carte mx-auto my-4 max-w-4xl space-y-6 !p-5 sm:my-8 sm:!p-8 print:my-0 print:border-0 print:!p-0">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div className="flex items-center gap-3">
-            <span className="rounded bg-accent-600 px-2 py-1 text-sm font-bold text-white">acaStrat</span>
+            <span className="logo">acaStrat</span>
             <h1 className="text-xl font-semibold text-slate-900">Guide de l'équipe</h1>
           </div>
           <div className="flex gap-2 print:hidden">

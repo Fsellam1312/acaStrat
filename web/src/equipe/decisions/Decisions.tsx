@@ -174,10 +174,10 @@ function Editeur({ serveur, recharger }: { serveur: Formulaire; recharger: () =>
       <ErreurContexte.Provider value={erreur?.chemin ?? null}>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section className="carte">
-            <nav className="-mx-4 -mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-slate-200 px-3 pt-2 sm:-mx-5 sm:-mt-5">
+            <nav className="-mx-4 -mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-white/[0.07] px-3 pt-1 sm:-mx-5 sm:-mt-5">
               {ONGLETS.map(([k, l]) => (
                 <button key={k} onClick={() => setOnglet(k)}
-                  className={`relative shrink-0 whitespace-nowrap rounded-t-md px-3 py-2 text-sm font-medium ${onglet === k ? "border border-b-white border-slate-200 bg-white text-accent-700 -mb-px" : "text-slate-600 hover:text-slate-900"}`}>
+                  className={`onglet ${onglet === k ? "onglet-actif" : ""}`}>
                   {l}
                   {ongletErreur === k && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-red-500" />}
                 </button>

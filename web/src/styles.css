@@ -1,40 +1,131 @@
 @import "tailwindcss";
 
-/* Palette sobre : ardoise et un accent bleu-vert. Polices système (aucune ressource externe). */
+/*
+ * Thème sombre « tech » : fond nuit, cartes translucides, accent indigo et cyan.
+ * Les échelles slate, red, amber, emerald et sky sont redéfinies pour le fond sombre : les classes existantes
+ * (text-slate-500, bg-red-50…) gardent leur rôle (texte secondaire, fond d'alerte…) avec des teintes adaptées.
+ * Polices embarquées (Inter, JetBrains Mono : latin seulement), aucune ressource externe.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 @theme {
-  --color-accent-50: #effaf8;
-  --color-accent-100: #d6f2ec;
-  --color-accent-500: #1f9a85;
-  --color-accent-600: #177d6c;
-  --color-accent-700: #136457;
-  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --color-fond: #070a13;
+  --color-surface: #0e1424;
+  --color-surface-haute: #141b2e;
+
+  /* Accent : 600 fond des boutons (texte blanc), 500 focus, 700 texte des liens, 50/100 fonds teintés, 300 cyan. */
+  --color-accent-50: #151a3a;
+  --color-accent-100: #1d2452;
+  --color-accent-300: #67e8f9;
+  --color-accent-500: #818cf8;
+  --color-accent-600: #5b5cf0;
+  --color-accent-700: #a5b4fc;
+
+  /* Ardoise inversée : 50-300 surfaces et bordures, 400-900 encres de plus en plus claires. */
+  --color-slate-50: #131a2c;
+  --color-slate-100: #182035;
+  --color-slate-200: #232d45;
+  --color-slate-300: #2e3a56;
+  --color-slate-400: #6c7a9a;
+  --color-slate-500: #8b97b4;
+  --color-slate-600: #a7b2cb;
+  --color-slate-700: #c4cde0;
+  --color-slate-800: #e0e6f2;
+  --color-slate-900: #f3f6fc;
+
+  --color-red-50: #2a1219;
+  --color-red-100: #3b1620;
+  --color-red-200: #5c1f2b;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-emerald-50: #0a2620;
+  --color-emerald-100: #0d3a2f;
+  --color-emerald-200: #14533f;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-amber-50: #2a1f0a;
+  --color-amber-100: #3d2c0b;
+  --color-amber-200: #5c4210;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-sky-50: #0b2133;
+  --color-sky-100: #0e2d47;
+  --color-sky-200: #164766;
+  --color-sky-800: #7dd3fc;
+}
+
+:root {
+  color-scheme: dark;
 }
 
 body {
-  @apply bg-slate-100 text-slate-800 antialiased;
+  @apply bg-fond font-sans text-slate-800 antialiased;
+  background-image:
+    radial-gradient(60rem 30rem at 10% -10%, rgb(91 92 240 / 0.18), transparent 60%),
+    radial-gradient(50rem 28rem at 100% 0%, rgb(34 211 238 / 0.1), transparent 60%),
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgb(91 92 240 / 0.45);
+}
+
+/* Logo et titres en dégradé. */
+.degrade {
+  @apply bg-gradient-to-r from-accent-700 via-accent-500 to-accent-300 bg-clip-text text-transparent;
+}
+.logo {
+  @apply inline-flex items-center rounded-lg bg-gradient-to-br from-accent-600 to-cyan-500 px-2.5 py-1 font-mono text-sm font-bold
+    tracking-tight text-white shadow-[0_0_24px_rgb(91_92_240/0.45)];
 }
 
 .carte {
-  @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5;
+  @apply rounded-2xl border border-white/[0.07] bg-surface/80 p-4 shadow-[0_8px_32px_rgb(0_0_0/0.35)] backdrop-blur-md sm:p-5;
 }
 
 .titre-carte {
-  @apply mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500;
+  @apply mb-3 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-slate-500;
+}
+.titre-carte::before {
+  content: "";
+  @apply inline-block size-1.5 shrink-0 rounded-full bg-accent-300 shadow-[0_0_8px_var(--color-accent-300)];
 }
 
 .bouton {
-  @apply inline-flex items-center justify-center rounded-md bg-accent-600 px-4 py-2 text-sm font-medium text-white shadow-sm
-    hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-accent-600 to-indigo-500 px-4 py-2 text-sm
+    font-semibold text-white shadow-[0_0_20px_rgb(91_92_240/0.35)] transition hover:brightness-110
+    hover:shadow-[0_0_28px_rgb(91_92_240/0.55)] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none;
 }
 
 .bouton-secondaire {
-  @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium
-    text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium
+    text-slate-700 transition hover:border-white/20 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40;
 }
 
 .champ {
-  @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-accent-500
-    focus:outline-none focus:ring-2 focus:ring-accent-100;
+  @apply w-full rounded-lg border border-slate-300 bg-fond/60 px-3 py-2 text-sm text-slate-900 transition placeholder:text-slate-400
+    focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/30;
 }
 
 .etiquette {
@@ -45,16 +136,42 @@ body {
   @apply w-full text-left text-sm;
 }
 .tableau th {
-  @apply border-b border-slate-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500;
+  @apply border-b border-slate-200 px-3 py-2 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-slate-500;
 }
 .tableau td {
-  @apply border-b border-slate-100 px-3 py-2;
+  @apply border-b border-white/[0.05] px-3 py-2;
+}
+.tableau tbody tr {
+  @apply transition-colors hover:bg-white/[0.03];
 }
 .nombre {
-  @apply text-right tabular-nums;
+  @apply text-right font-mono text-[0.82rem] tabular-nums;
 }
 .lien {
-  @apply font-medium text-accent-700 hover:underline;
+  @apply font-medium text-accent-700 transition hover:text-accent-300 hover:underline;
+}
+
+/* Onglets : soulignement lumineux sous l'onglet actif. */
+.onglet {
+  @apply relative shrink-0 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:text-slate-900;
+}
+.onglet-actif {
+  @apply text-slate-900;
+}
+.onglet-actif::after {
+  content: "";
+  @apply absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-gradient-to-r from-accent-500 to-accent-300 shadow-[0_0_10px_var(--color-accent-300)];
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-accent-600);
+}
+
+/* Barres de défilement discrètes. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
 }
 
 /* Petits écrans (téléphones) : un tableau large défile horizontalement dans sa carte au lieu d'élargir toute la page. */
@@ -63,5 +180,37 @@ body {
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Impression (guide de l'équipe) : retour au clair, encre foncée sur papier blanc. */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-surface: #ffffff;
+    --color-fond: #ffffff;
+    --color-slate-50: #f8fafc;
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-600: #475569;
+    --color-slate-700: #334155;
+    --color-slate-800: #1e293b;
+    --color-slate-900: #0f172a;
+    --color-accent-700: #3730a3;
+    --color-accent-300: #0e7490;
+  }
+  body {
+    background: #fff;
+  }
+  .degrade {
+    color: #1e1b4b;
+    background: none;
+  }
+  .carte {
+    box-shadow: none;
+    backdrop-filter: none;
   }
 }

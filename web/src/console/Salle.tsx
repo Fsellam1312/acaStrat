@@ -26,7 +26,7 @@ function depuis(s: number): string {
 
 function Qr({ svg, taille }: { svg: string; taille: string }) {
   // SVG généré par le serveur (segno) à partir de l'adresse du poste : aucun contenu saisi par un utilisateur.
-  return <div className={`${taille} [&>svg]:h-full [&>svg]:w-full`} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div className={`${taille} shrink-0 rounded-xl bg-white p-2 [&>svg]:h-full [&>svg]:w-full`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 export function Salle({ equipes }: { equipes?: { entreprise: string; nom: string }[] }) {
@@ -172,10 +172,10 @@ function Projection({ a, appareils, fermer }: { a: Adresse; appareils: number; f
     return () => window.removeEventListener("keydown", touche);
   }, [fermer]);
   return (
-    <div className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-8 bg-white p-8" onClick={fermer}>
+    <div className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-8 bg-fond p-8" onClick={fermer}>
       <p className="text-4xl font-semibold text-slate-900">Rejoignez la partie acaStrat</p>
       <Qr svg={a.qr} taille="h-[50vh] w-[50vh]" />
-      <p className="font-mono text-6xl font-bold text-accent-700">{a.url}</p>
+      <p className="font-mono text-6xl font-bold degrade">{a.url}</p>
       <p className="text-2xl text-slate-600">Puis saisissez le code de votre équipe · {appareils} appareil(s) connecté(s)</p>
       <p className="text-sm text-slate-400">Cliquez ou appuyez sur Échap pour revenir à la console.</p>
     </div>

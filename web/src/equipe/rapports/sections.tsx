@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Indicateur, Message } from "../../commun";
 import { fmt } from "../../format";
 import { libelle, parMarche } from "../libelles";
-import { Barres, couleurEntreprise, Courbes, type Serie } from "./graphiques";
+import { Barres, COULEURS, couleurEntreprise, Courbes, type Serie } from "./graphiques";
 import type { Contexte, Rapport } from "./types";
 
 const centimes = (x: number | null | undefined) => fmt.euros(x == null ? null : x / 100);
@@ -451,7 +451,7 @@ export function Tendances({ rapports, ctx }: { rapports: Rapport[]; ctx: Context
     .filter((b) => b.entreprise === ctx.entreprise).map((b) => b.marque)))];
   const marqueDe = (r: Rapport, b: string) => Object.values(r.actualites.marches).flatMap((m) => m.marques).find((x) => x.marque === b);
   const seriesMarques = (val: (x: NonNullable<ReturnType<typeof marqueDe>>) => number): Serie[] => nosMarques.map((b, i) => ({
-    id: b, nom: ctx.nomMarque(b), couleur: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"][i % 6],
+    id: b, nom: ctx.nomMarque(b), couleur: COULEURS[i % 6],
     valeurs: rapports.map((r) => { const x = marqueDe(r, b); return x ? val(x) : null; }),
   }));
   if (rapports.length < 2) return <p className="text-sm text-slate-500">Les tendances apparaissent à partir de deux périodes publiées.</p>;
