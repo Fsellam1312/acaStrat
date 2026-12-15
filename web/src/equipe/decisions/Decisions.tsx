@@ -184,6 +184,13 @@ function Editeur({ serveur, recharger }: { serveur: Formulaire; recharger: () =>
               ))}
             </nav>
             {lecture && <div className="mb-4"><Message type="info">La période est clôturée : vos décisions ne sont plus modifiables.</Message></div>}
+            {(serveur.prets ?? []).map((p, i) => (
+              <div key={i} className="mb-4">
+                <Message type="info">
+                  L'animateur vous a accordé un prêt de {fmt.euros(p.montant)} au taux de {fmt.pourcent(p.taux)} sur {p.duree} périodes. Il est déjà inclus dans votre budget de la période.
+                </Message>
+              </div>
+            ))}
             {onglet === "mix" && <OngletMix {...props} />}
             {onglet === "force_commerciale" && <OngletForce {...props} />}
             {onglet === "capacite" && <OngletCapacite {...props} />}

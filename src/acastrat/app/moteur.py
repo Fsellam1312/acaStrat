@@ -33,6 +33,7 @@ from ..engine.vues import regles_publiques
 from ..outils.classeur_decisions import formulaire
 from ..outils.equipes import contenu_equipe
 from ..outils.tournoi import lire_place
+from . import console_moteur
 
 
 class ErreurHistorique(ErreurMoteur):
@@ -263,8 +264,34 @@ def w_simuler(cle: int, cfg: Mapping[str, Any], historique: Sequence[Mapping[str
     return r
 
 
-def w_oublier(cle: int) -> None:
-    _PARTIES.pop(cle, None)
+def w_oublier(cle: int | None = None) -> None:
+    """Oublie une partie (ou toutes : restauration d'une sauvegarde)."""
+    if cle is None:
+        _PARTIES.clear()
+    else:
+        _PARTIES.pop(cle, None)
+
+
+# -- console de l'enseignant ------------------------------------------------------------------
+def w_catalogue(cle: int, cfg: Mapping[str, Any], historique: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    p = _partie(cle, cfg, historique)
+    return console_moteur.catalogue(p.registre, p.scenario.ids_entreprises())
+
+
+def w_actions(cle: int, cfg: Mapping[str, Any], historique: Sequence[Mapping[str, Any]], actions: Sequence[Any]) -> list[dict[str, Any]]:
+    """Contrôle des actions de console de la période suivant l'historique."""
+    p = _partie(cle, cfg, historique)
+    return console_moteur.controler_actions(p.registre, p.scenario.ids_entreprises(), len(historique) + 1, actions)
+
+
+def w_interne(cle: int, cfg: Mapping[str, Any], historique: Sequence[Mapping[str, Any]], t: int) -> dict[str, Any]:
+    p = _partie(cle, cfg, historique)
+    return console_moteur.variables_internes(p.suivi.etats[: len(historique) + 1], p.scenario, p.registre, t)
+
+
+def w_classeur(cle: int, cfg: Mapping[str, Any], historique: Sequence[Mapping[str, Any]]) -> bytes:
+    p = _partie(cle, cfg, historique)
+    return console_moteur.classeur_partie(p.suivi.etats[: len(historique) + 1], p.scenario, p.registre)
 
 
 def config_session(ligne: Mapping[str, Any]) -> dict[str, Any]:
@@ -274,4 +301,5 @@ def config_session(ligne: Mapping[str, Any]) -> dict[str, Any]:
             "nb_periodes": ligne["nb_periodes"], "places": {f: v for f, v in json.loads(ligne["places"]).items() if v != "humain"}}
 
 
-__all__ = ["PartieMoteur", "config_session", "dataclasses", "w_initialiser", "w_oublier", "w_simuler", "w_verifier"]
+__all__ = ["PartieMoteur", "config_session", "dataclasses", "w_actions", "w_catalogue", "w_classeur", "w_initialiser", "w_interne",
+           "w_oublier", "w_simuler", "w_verifier"]

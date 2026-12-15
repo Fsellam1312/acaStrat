@@ -5,12 +5,15 @@
 - Console : `/api/v1/console/...`, accessible depuis le poste de l'enseignant seulement (adresses de `hotes_console`),
   avec mot de passe (défini à la première connexion).
 - Toute écriture exige l'en-tête `X-Acastrat: 1` (protection contre les requêtes intersites).
+- `/api/v1/flux` : flux d'événements serveur (SSE) qui signale les changements ; les clients relisent alors l'API.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import dataclasses
+import json
 import socket
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
@@ -18,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -37,6 +40,8 @@ from .securite import (
 from .service import ErreurService, Service
 
 COOKIE_EQUIPE, COOKIE_CONSOLE = "acastrat_equipe", "acastrat_console"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PING_FLUX = 15.0  # secondes entre deux commentaires de maintien du flux
 ENTETE_ECRITURE = "x-acastrat"
 STATIQUE = Path(__file__).parent / "static"
 
@@ -84,6 +89,10 @@ class NouvelleSession(BaseModel):
 
 class Action(BaseModel):
     action: dict[str, Any]
+
+
+def telechargement(contenu: bytes, nom: str, type_: str) -> Response:
+    return Response(contenu, media_type=type_, headers={"Content-Disposition": f'attachment; filename="{nom}"', "Cache-Control": "no-store"})
 
 
 def adresses_locales() -> list[str]:
@@ -219,6 +228,12 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
         s, f, _ = equipe(request)
         return service(request).rapport(s, f, t)
 
+    @app.get("/api/v1/equipe/export.xlsx")
+    async def export_equipe(request: Request) -> Response:
+        s, f, _ = equipe(request)
+        contenu = service(request).classeur_equipe(s, f, s["publiee"])
+        return telechargement(contenu, f"acastrat-{f}-periode-{s['publiee']:02d}.xlsx", XLSX)
+
     # -- console ---------------------------------------------------------------------------------
     def poste_local(request: Request) -> None:
         if (request.client.host if request.client else None) not in config.hotes_console:
@@ -289,9 +304,59 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
     async def publier(request: Request) -> dict[str, Any]:
         return service(request).publier()
 
+    @app.get("/api/v1/console/catalogue", dependencies=console)
+    async def catalogue(request: Request) -> Any:
+        return await service(request).catalogue()
+
+    @app.get("/api/v1/console/actions", dependencies=console)
+    async def actions(request: Request) -> Any:
+        return await service(request).actions()
+
     @app.post("/api/v1/console/actions", dependencies=console_ecriture)
-    async def ajouter_action(corps: Action, request: Request) -> dict[str, Any]:
-        return service(request).ajouter_action(corps.action)
+    async def ajouter_action(corps: Action, request: Request) -> Any:
+        return await service(request).ajouter_action(corps.action)
+
+    @app.delete("/api/v1/console/actions/{rang}", dependencies=console_ecriture)
+    async def retirer_action(rang: int, request: Request) -> Any:
+        return await service(request).retirer_action(rang)
+
+    @app.get("/api/v1/console/interne/{t}", dependencies=console)
+    async def interne(t: int, request: Request) -> Any:
+        return await service(request).interne(t)
+
+    @app.get("/api/v1/console/export/partie.xlsx", dependencies=console)
+    async def export_partie(request: Request) -> Response:
+        svc = service(request)
+        s = svc.session()
+        return telechargement(await svc.classeur_partie(), f"acastrat-session-{s['id']}.xlsx", XLSX)
+
+    @app.get("/api/v1/console/export/equipes/{entreprise}.xlsx", dependencies=console)
+    async def export_equipe_console(entreprise: str, request: Request) -> Response:
+        svc = service(request)
+        return telechargement(svc.classeur_equipe_console(entreprise), f"acastrat-{entreprise}.xlsx", XLSX)
+
+    @app.get("/api/v1/console/export/manifeste.json", dependencies=console)
+    async def export_manifeste(request: Request) -> Response:
+        svc = service(request)
+        m = svc.manifeste()
+        contenu = json.dumps(m, ensure_ascii=False, indent=1, sort_keys=True).encode("utf-8")
+        return telechargement(contenu, f"acastrat-manifeste-p{m['periodes']:02d}.json", "application/json")
+
+    @app.get("/api/v1/console/sauvegarde", dependencies=console)
+    async def sauvegarde(request: Request) -> Response:
+        return telechargement(service(request).sauvegarde(), "acastrat-sauvegarde.sqlite", "application/octet-stream")
+
+    @app.get("/api/v1/console/sauvegardes", dependencies=console)
+    async def sauvegardes(request: Request) -> Any:
+        return {"sauvegardes": service(request).sauvegardes()}
+
+    @app.get("/api/v1/console/sauvegardes/{nom}", dependencies=console)
+    async def sauvegarde_enregistree(nom: str, request: Request) -> Response:
+        return telechargement(service(request).sauvegarde_enregistree(nom), nom, "application/octet-stream")
+
+    @app.post("/api/v1/console/restaurer", dependencies=console_ecriture)
+    async def restaurer(request: Request) -> Any:
+        return await service(request).restaurer(await request.body())
 
     @app.post("/api/v1/console/equipes/{entreprise}/code", dependencies=console_ecriture)
     async def renouveler_code(entreprise: str, request: Request) -> dict[str, Any]:
@@ -304,6 +369,39 @@ def creer_app(config: Config | None = None, executeur: Executor | None = None) -
     @app.get("/api/v1/console/manifeste", dependencies=console)
     async def manifeste(request: Request) -> Any:
         return service(request).manifeste()
+
+    # -- flux d'événements serveur ------------------------------------------------------------------
+    @app.get("/api/v1/flux")
+    async def flux(request: Request, limite: int | None = None) -> StreamingResponse:
+        """Équipe : changements de session et de son brouillon ; console : tous les changements.
+        `limite` arrête le flux après ce nombre de messages (tests)."""
+        try:
+            enseignant(request)
+            abonne: str | None = None
+        except HTTPException:
+            _, abonne, _ = equipe(request)
+        svc = service(request)
+        file = svc.abonner(abonne)
+
+        async def evenements() -> AsyncIterator[str]:
+            envoyes = 0
+            try:
+                yield "retry: 3000\n\n"
+                while limite is None or envoyes < limite:
+                    try:
+                        message = await asyncio.wait_for(file.get(), PING_FLUX)
+                    except TimeoutError:
+                        if await request.is_disconnected():
+                            break
+                        yield ": ping\n\n"
+                        continue
+                    envoyes += 1
+                    yield f"data: {json.dumps(message, ensure_ascii=False)}\n\n"
+            finally:
+                svc.desabonner(file)
+
+        return StreamingResponse(evenements(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     # -- interface ---------------------------------------------------------------------------------
     @app.get("/ping")

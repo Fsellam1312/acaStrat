@@ -14,9 +14,12 @@ l'équipe a terminé (journal D30).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import math
 import secrets
+import tempfile
+import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor
 from pathlib import Path
@@ -26,6 +29,7 @@ import yaml
 
 from .. import __version__
 from ..engine.erreurs import ErreurMoteur
+from ..outils.rapport_excel import ecrire_rapport_equipe
 from ..outils.tournoi import lire_place
 from . import moteur
 from .base import Base
@@ -33,6 +37,8 @@ from .securite import nouveau_code
 
 OUVERTE, CALCUL, SIMULEE, TERMINEE = "ouverte", "calcul", "simulee", "terminee"
 FORMAT_MANIFESTE = 1
+SAUVEGARDES_GARDEES = 30
+TAILLE_MAX_SAUVEGARDE = 512 * 1024 * 1024
 
 
 MAX_PREVISIONS = 40
@@ -77,6 +83,26 @@ class Service:
         self.dossier_scenarios = dossier_scenarios
         self.registre_texte = registre_texte
         self.verrou_calcul = asyncio.Lock()
+        self.abonnes: dict[asyncio.Queue[dict[str, Any]], str | None] = {}  # file -> entreprise (None : console)
+        self.dossier_sauvegardes = None if base.chemin == ":memory:" else Path(base.chemin).parent / "sauvegardes"
+
+    # -- notifications (flux d'événements serveur) ------------------------------------------------
+    def abonner(self, entreprise: str | None) -> asyncio.Queue[dict[str, Any]]:
+        file: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=100)
+        self.abonnes[file] = entreprise
+        return file
+
+    def desabonner(self, file: asyncio.Queue[dict[str, Any]]) -> None:
+        self.abonnes.pop(file, None)
+
+    def notifier(self, type_: str, entreprise: str | None = None, **contenu: Any) -> None:
+        """Signale un changement. `entreprise` : seule cette équipe (et la console) est prévenue ; None : tout le monde.
+        Le message ne porte aucune donnée de jeu : les clients relisent ce qui les concerne par l'API."""
+        message = {"type": type_, **({"entreprise": entreprise} if entreprise else {}), **contenu}
+        for file, abonne in list(self.abonnes.items()):
+            if abonne is None or entreprise is None or abonne == entreprise:
+                with contextlib.suppress(asyncio.QueueFull):
+                    file.put_nowait(message)
 
     async def _calculer(self, fonction: Callable[..., Any], *args: Any) -> Any:
         boucle = asyncio.get_running_loop()
@@ -143,6 +169,7 @@ class Service:
                 self._ouvrir(cx, sid, 1, r["formulaires"])
                 cx.execute("UPDATE sessions SET active=0")
                 cx.execute("UPDATE sessions SET statut=?, active=1 WHERE id=?", (OUVERTE, sid))
+        self.notifier("etat")
         return self.etat_console()
 
     def reprise(self) -> None:
@@ -169,7 +196,11 @@ class Service:
         b = self.base.brouillon(s["id"], entreprise, t)
         if aide is None or b is None:
             raise ErreurService(404, "aucun formulaire pour cette période")
-        return {"periode": t, "modifiable": s["statut"] == OUVERTE, "aide": aide, **b}
+        prets = [{"montant": a.get("montant"), "taux": a.get("taux"), "duree": a.get("duree")}
+                 for a in self.base.console(s["id"], t) if a.get("type") == "pret" and a.get("entreprise") == entreprise]
+        if prets:  # un prêt accordé en cours de période augmente aussitôt le budget affiché
+            aide = {**aide, "budget": aide["budget"] + sum(float(p["montant"] or 0) for p in prets)}
+        return {"periode": t, "modifiable": s["statut"] == OUVERTE, "aide": aide, "prets": prets, **b}
 
     def enregistrer(self, s: Any, entreprise: str, version: int, decisions: Any, journal: Any, auteur: str | None) -> dict[str, Any]:
         if s["statut"] != OUVERTE:
@@ -183,6 +214,7 @@ class Service:
         marques = {m["id"] for m in aide.get("marques", [])} | set(aide.get("prochaines_marques", {}).values())
         journal = nettoyer_journal(journal, marques)
         self.base.ecrire_brouillon(s["id"], entreprise, s["periode"], decisions, journal, version + 1, False, auteur)
+        self.notifier("brouillon", entreprise, version=version + 1)
         return {"version": version + 1, "soumis": False}
 
     async def verifier(self, s: Any, entreprise: str, decisions: Any) -> dict[str, Any]:
@@ -205,6 +237,7 @@ class Service:
         if s["statut"] != OUVERTE:
             raise ErreurService(423, "la période est clôturée")
         self.base.ecrire_brouillon(s["id"], entreprise, s["periode"], b["decisions"], b["journal"], version, True, auteur)
+        self.notifier("brouillon", entreprise, version=version)
         return {"version": version, "soumis": True, "validation": r["validation"]}
 
     def regles(self, s: Any, entreprise: str) -> dict[str, Any]:
@@ -246,6 +279,7 @@ class Service:
                 raise ErreurService(409, f"période {s['periode']} : statut « {s['statut']} », rien à clôturer")
             sid, t = s["id"], s["periode"]
             self.base.cx.execute("UPDATE sessions SET statut=? WHERE id=?", (CALCUL, sid))
+            self.notifier("etat")
             historique = self.base.historique(sid, t - 1)
             cfg = self._cfg(s)
             console_t = self.base.console(sid, t)
@@ -262,11 +296,13 @@ class Service:
                 r = await self._calculer(moteur.w_simuler, sid, cfg, historique, humaines, journaux, console_t)
             except ErreurMoteur as exc:
                 self.base.cx.execute("UPDATE sessions SET statut=? WHERE id=?", (OUVERTE, sid))
+                self.notifier("etat")
                 raise ErreurService(409, f"la simulation a échoué : {exc}") from exc
             r["console"]["brouillons_refuses"] = rejetes
             with self.base.transaction() as cx:
                 self.base.ecrire_resultats(cx, sid, t, r)
                 cx.execute("UPDATE sessions SET statut=? WHERE id=?", (SIMULEE, sid))
+        self.notifier("etat")
         return self.etat_console()
 
     def rouvrir(self) -> dict[str, Any]:
@@ -276,6 +312,7 @@ class Service:
         with self.base.transaction() as cx:
             self.base.effacer_periode(cx, s["id"], s["periode"])
             cx.execute("UPDATE sessions SET statut=? WHERE id=?", (OUVERTE, s["id"]))
+        self.notifier("etat")
         return self.etat_console()
 
     def publier(self) -> dict[str, Any]:
@@ -291,15 +328,139 @@ class Service:
                 cx.execute("UPDATE sessions SET publiee=?, periode=?, statut=? WHERE id=?", (t, t + 1, OUVERTE, sid))
             else:
                 cx.execute("UPDATE sessions SET publiee=?, statut=? WHERE id=?", (t, TERMINEE, sid))
+        self.sauvegarde_auto(f"session-{sid}-periode-{t:02d}")
+        self.notifier("etat")
         return self.etat_console()
 
-    def ajouter_action(self, action: Any) -> dict[str, Any]:
+    def _historique_simule(self, s: Any) -> list[dict[str, Any]]:
+        """Périodes simulées (la période en cours comprise si elle est simulée mais pas encore publiée)."""
+        derniere = s["periode"] if s["statut"] in (SIMULEE, TERMINEE) else s["periode"] - 1
+        return self.base.historique(s["id"], derniere)
+
+    async def catalogue(self) -> dict[str, Any]:
+        s = self.session()
+        return await self._calculer(moteur.w_catalogue, s["id"], self._cfg(s), self.base.historique(s["id"], s["periode"] - 1))
+
+    async def actions(self) -> dict[str, Any]:
+        """Actions de la période en cours, contrôlées par le moteur (résultat normalisé ou message d'erreur)."""
+        s = self.session()
+        actions = self.base.console(s["id"], s["periode"])
+        controle = await self._calculer(moteur.w_actions, s["id"], self._cfg(s), self.base.historique(s["id"], s["periode"] - 1), actions)
+        return {"periode": s["periode"], "modifiable": s["statut"] == OUVERTE, "actions": controle}
+
+    async def ajouter_action(self, action: Any) -> dict[str, Any]:
         s = self.session()
         if s["statut"] != OUVERTE:
             raise ErreurService(423, "les actions de console se saisissent pendant que la période est ouverte")
-        if not isinstance(action, dict) or "type" not in action:
-            raise ErreurService(400, "action attendue : objet avec un champ « type » (pret, evenement…)")
+        if not isinstance(action, dict) or action.get("type") not in ("pret", "evenement"):
+            raise ErreurService(400, "action attendue : objet avec un champ « type » (pret ou evenement)")
+        action = {k: v for k, v in action.items() if k not in ("periode", "periode_annonce", "id")}
+        existantes = self.base.console(s["id"], s["periode"])
+        controle = await self._calculer(moteur.w_actions, s["id"], self._cfg(s), self.base.historique(s["id"], s["periode"] - 1),
+                                        [*existantes, action])
+        if not controle[-1]["ok"]:
+            raise ErreurService(422, controle[-1]["erreur"])
+        s = self.session()
+        if s["statut"] != OUVERTE:
+            raise ErreurService(423, "la période a été clôturée entre-temps")
         self.base.ajouter_action(s["id"], s["periode"], action)
+        self.notifier("actions")
+        if action["type"] == "pret":
+            self.notifier("formulaire", action["entreprise"])
+        return await self.actions()
+
+    async def retirer_action(self, rang: int) -> dict[str, Any]:
+        s = self.session()
+        if s["statut"] != OUVERTE:
+            raise ErreurService(423, "les actions de console se modifient pendant que la période est ouverte")
+        actions = self.base.console(s["id"], s["periode"])
+        if not 0 <= rang < len(actions):
+            raise ErreurService(404, "action inconnue")
+        with self.base.transaction() as cx:
+            cx.execute("DELETE FROM console WHERE session_id=? AND periode=?", (s["id"], s["periode"]))
+            for i, a in enumerate(x for k, x in enumerate(actions) if k != rang):
+                cx.execute("INSERT INTO console(session_id, periode, rang, action) VALUES(?,?,?,?)",
+                           (s["id"], s["periode"], i, json.dumps(a, ensure_ascii=False, sort_keys=True)))
+        self.notifier("actions")
+        if actions[rang].get("type") == "pret":
+            self.notifier("formulaire", actions[rang].get("entreprise"))
+        return await self.actions()
+
+    async def interne(self, t: int) -> dict[str, Any]:
+        s = self.session()
+        historique = self._historique_simule(s)
+        if not 0 <= t <= len(historique):
+            raise ErreurService(404, "période non simulée")
+        return await self._calculer(moteur.w_interne, s["id"], self._cfg(s), historique, t)
+
+    # -- exports et sauvegardes ----------------------------------------------------------------------
+    async def classeur_partie(self) -> bytes:
+        s = self.session()
+        return await self._calculer(moteur.w_classeur, s["id"], self._cfg(s), self._historique_simule(s))
+
+    def classeur_equipe(self, s: Any, entreprise: str, jusqua: int) -> bytes:
+        """Rapports d'une équipe (périodes 0 à `jusqua`) au format du classeur papier."""
+        equipe = self.base.equipe(s["id"], entreprise)
+        periodes = [self.base.sortie(s["id"], t, entreprise) for t in range(jusqua + 1)]
+        if any(p is None for p in periodes):
+            raise ErreurService(404, "rapports absents")
+        noms = {str(e["id"]): str(e.get("nom", e["id"])) for e in yaml.safe_load(s["scenario"]).get("entreprises", [])}
+        with tempfile.TemporaryDirectory() as d:
+            chemin = Path(d) / "rapport.xlsx"
+            ecrire_rapport_equipe(chemin, entreprise, periodes, equipe["nom"] if equipe else noms.get(entreprise))
+            return chemin.read_bytes()
+
+    def classeur_equipe_console(self, entreprise: str) -> bytes:
+        s = self.session()
+        if entreprise not in json.loads(s["places"]):
+            raise ErreurService(404, "entreprise inconnue")
+        return self.classeur_equipe(s, entreprise, len(self._historique_simule(s)))
+
+    def sauvegarde(self) -> bytes:
+        with tempfile.TemporaryDirectory() as d:
+            chemin = Path(d) / "acastrat.sqlite"
+            self.base.sauvegarder(chemin)
+            return chemin.read_bytes()
+
+    def sauvegarde_auto(self, nom: str) -> Path | None:
+        """Copie horodatée dans `donnees/sauvegardes/` ; les plus anciennes au-delà de SAUVEGARDES_GARDEES sont effacées."""
+        if self.dossier_sauvegardes is None:
+            return None
+        chemin = self.dossier_sauvegardes / f"{time.strftime('%Y%m%d-%H%M%S')}-{nom}.sqlite"
+        self.base.sauvegarder(chemin)
+        anciennes = sorted(self.dossier_sauvegardes.glob("*.sqlite"))[:-SAUVEGARDES_GARDEES]
+        for a in anciennes:
+            a.unlink(missing_ok=True)
+        return chemin
+
+    def sauvegardes(self) -> list[dict[str, Any]]:
+        if self.dossier_sauvegardes is None or not self.dossier_sauvegardes.is_dir():
+            return []
+        return [{"nom": p.name, "taille": p.stat().st_size} for p in sorted(self.dossier_sauvegardes.glob("*.sqlite"), reverse=True)]
+
+    def sauvegarde_enregistree(self, nom: str) -> bytes:
+        if self.dossier_sauvegardes is None or nom not in {x["nom"] for x in self.sauvegardes()}:
+            raise ErreurService(404, "sauvegarde inconnue")
+        return (self.dossier_sauvegardes / nom).read_bytes()
+
+    async def restaurer(self, contenu: bytes) -> dict[str, Any]:
+        """Remplace la base par une sauvegarde ; l'état actuel est d'abord sauvegardé. Les parties sont recalculées
+        à la demande et contrôlées par leurs empreintes."""
+        if not contenu or len(contenu) > TAILLE_MAX_SAUVEGARDE:
+            raise ErreurService(400, "fichier de sauvegarde vide ou trop volumineux")
+        async with self.verrou_calcul:
+            with tempfile.TemporaryDirectory() as d:
+                source = Path(d) / "restauration.sqlite"
+                source.write_bytes(contenu)
+                try:
+                    Base.controler_sauvegarde(source)
+                except ValueError as exc:
+                    raise ErreurService(400, str(exc)) from exc
+                self.sauvegarde_auto("avant-restauration")
+                self.base.restaurer(source)
+            self.reprise()
+            await self._calculer(moteur.w_oublier, None)
+        self.notifier("etat")
         return self.etat_console()
 
     def renouveler_code(self, entreprise: str) -> dict[str, Any]:
@@ -307,6 +468,7 @@ class Service:
         if self.base.equipe(s["id"], entreprise) is None:
             raise ErreurService(404, "équipe inconnue")
         self.base.cx.execute("UPDATE equipes SET code=? WHERE session_id=? AND entreprise=?", (nouveau_code(), s["id"], entreprise))
+        self.notifier("etat", entreprise)
         return self.etat_console()
 
     def rapport_console(self, t: int, entreprise: str) -> Any:

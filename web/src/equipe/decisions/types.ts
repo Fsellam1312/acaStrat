@@ -84,6 +84,8 @@ export type Formulaire = {
   soumis: boolean;
   auteur: string | null;
   modifie_le: string | null;
+  /** Prêts accordés par l'animateur pour cette période (déjà inclus dans le budget). */
+  prets?: { montant: number; taux: number; duree: number }[];
 };
 
 export type Validation = {

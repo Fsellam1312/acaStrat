@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Message, Statut } from "../commun";
+import { useFlux } from "../flux";
 import { Decisions } from "./decisions/Decisions";
 import { Resultats } from "./rapports/Resultats";
 
@@ -18,16 +19,24 @@ type EtatEquipe = {
 };
 
 export function Equipe() {
+  const [connecte, setConnecte] = useState(false);
   const etat = useQuery({
     queryKey: ["equipe", "etat"],
     queryFn: () => api.lire<EtatEquipe>("/api/v1/equipe/etat"),
-    refetchInterval: 5000,
+    refetchInterval: connecte ? 30000 : 5000,
     retry: false,
   });
   if (etat.isPending) return <Chargement />;
   if (etat.error instanceof ErreurApi && etat.error.statut === 401) return <Connexion />;
   if (etat.error) return <div className="p-10"><Message type="erreur">{etat.error.message}</Message></div>;
-  return <Accueil etat={etat.data} />;
+  return <><Flux onChange={setConnecte} /><Accueil etat={etat.data} /></>;
+}
+
+/** Flux d'événements serveur, ouvert seulement une fois l'équipe connectée. */
+function Flux({ onChange }: { onChange: (connecte: boolean) => void }) {
+  const connecte = useFlux("equipe");
+  useEffect(() => onChange(connecte), [connecte, onChange]);
+  return null;
 }
 
 function Connexion() {

@@ -70,6 +70,7 @@ export function Resultats({ entreprise, publiee }: { entreprise: string; publiee
             </button>
           ))}
         </nav>
+        <a className="lien mb-2 text-sm" href="/api/v1/equipe/export.xlsx">Télécharger vos rapports (Excel)</a>
         {onglet !== "tendances" && (
           <div className="flex items-center gap-1 pb-2">
             <span className="mr-1 text-xs text-slate-500">Fin de période</span>

@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Message, Statut } from "../commun";
+import { useFlux } from "../flux";
+import { Actions } from "./Actions";
+import { Exports, Sauvegardes } from "./Exports";
+import { Interne } from "./Interne";
 
 type Acces = { mot_de_passe_defini: boolean; connecte: boolean };
 type EtatConsole = {
@@ -58,9 +62,14 @@ function Authentification({ premiere }: { premiere: boolean }) {
   );
 }
 
+type Vue = "partie" | "actions" | "interne" | "exports";
+const VUES: [Vue, string][] = [["partie", "Partie"], ["actions", "Événements et prêts"], ["interne", "Résultats internes"], ["exports", "Exports et sauvegardes"]];
+
 function Tableau() {
-  const etat = useQuery({ queryKey: ["console", "etat"], queryFn: () => api.lire<EtatConsole>("/api/v1/console/etat"), refetchInterval: 3000 });
+  const connecte = useFlux("console");
+  const etat = useQuery({ queryKey: ["console", "etat"], queryFn: () => api.lire<EtatConsole>("/api/v1/console/etat"), refetchInterval: connecte ? 20000 : 3000 });
   const [nouvelle, setNouvelle] = useState(false);
+  const [vue, setVue] = useState<Vue>("partie");
   if (etat.isPending) return <Chargement />;
   if (etat.error) return <div className="p-10"><Message type="erreur">{etat.error.message}</Message></div>;
   const s = etat.data.session;
@@ -79,15 +88,38 @@ function Tableau() {
       <main className="mx-auto max-w-6xl space-y-6 p-6">
         {s && !nouvelle ? (
           <>
-            <Pilotage etat={etat.data} />
-            <button className="bouton-secondaire" onClick={() => setNouvelle(true)}>Nouvelle session…</button>
+            <nav className="flex flex-wrap gap-2">
+              {VUES.map(([k, l]) => (
+                <button key={k} onClick={() => setVue(k)}
+                  className={`rounded-md px-4 py-2 text-sm font-medium ${vue === k ? "bg-accent-600 text-white" : "bg-white text-slate-700 shadow-sm hover:bg-slate-50"}`}>
+                  {l}
+                </button>
+              ))}
+            </nav>
+            {vue === "partie" && (
+              <>
+                <Pilotage etat={etat.data} />
+                <button className="bouton-secondaire" onClick={() => setNouvelle(true)}>Nouvelle session…</button>
+              </>
+            )}
+            {vue === "actions" && <Actions />}
+            {vue === "interne" && <Interne derniere={derniereSimulee(s)} />}
+            {vue === "exports" && <Exports entreprises={Object.keys(s.places)} simulee={derniereSimulee(s) >= 1} />}
           </>
         ) : (
-          <NouvelleSession scenarios={etat.data.scenarios} annuler={s ? () => setNouvelle(false) : undefined} fin={() => setNouvelle(false)} />
+          <>
+            <NouvelleSession scenarios={etat.data.scenarios} annuler={s ? () => setNouvelle(false) : undefined} fin={() => setNouvelle(false)} />
+            {!s && <Sauvegardes />}
+          </>
         )}
       </main>
     </div>
   );
+}
+
+/** Dernière période dont les résultats sont calculés (publiés ou non). */
+function derniereSimulee(s: NonNullable<EtatConsole["session"]>): number {
+  return s.statut === "simulee" || s.statut === "terminee" ? s.periode : s.periode - 1;
 }
 
 const PLACES = [

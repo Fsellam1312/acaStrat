@@ -244,3 +244,49 @@ class Base:
         for table in ("empreintes", "soumises", "journaux", "sorties", "console_sorties"):
             cx.execute(f"DELETE FROM {table} WHERE session_id=? AND periode=?", (session_id, periode))
         cx.execute("DELETE FROM formulaires WHERE session_id=? AND periode=?", (session_id, periode + 1))
+
+    # -- sauvegarde et restauration ------------------------------------------------------------------
+    def sauvegarder(self, destination: Path | str) -> None:
+        """Copie cohérente de la base (API de sauvegarde de SQLite), même pendant que le serveur tourne."""
+        Path(destination).parent.mkdir(parents=True, exist_ok=True)
+        cible = sqlite3.connect(str(destination))
+        try:
+            self.cx.backup(cible)
+        finally:
+            cible.close()
+
+    @staticmethod
+    def controler_sauvegarde(source: Path | str) -> None:
+        """Vérifie qu'un fichier est une base acaStrat lisible (sinon ValueError)."""
+        with open(source, "rb") as f:
+            if f.read(16) != b"SQLite format 3\x00":
+                raise ValueError("ce fichier n'est pas une sauvegarde acaStrat (base SQLite attendue)")
+        cx = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+        try:
+            version = cx.execute("PRAGMA user_version").fetchone()[0]
+            tables = {r[0] for r in cx.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if cx.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("sauvegarde endommagée (contrôle d'intégrité en échec)")
+        except sqlite3.DatabaseError as exc:
+            raise ValueError(f"sauvegarde illisible : {exc}") from exc
+        finally:
+            cx.close()
+        if not {"sessions", "equipes", "soumises", "empreintes"} <= tables:
+            raise ValueError("ce fichier n'est pas une sauvegarde acaStrat (tables manquantes)")
+        if version > VERSION_SCHEMA:
+            raise ValueError("sauvegarde créée par une version plus récente d'acaStrat")
+
+    def restaurer(self, source: Path | str, garder: tuple[str, ...] = ("secret", "mot_de_passe")) -> None:
+        """Remplace tout le contenu de la base par celui de `source` ; les paramètres `garder` du poste sont conservés
+        (le mot de passe de la console et le secret de signature restent ceux de ce poste)."""
+        self.controler_sauvegarde(source)
+        conserves = {k: self.parametre(k) for k in garder}
+        src = sqlite3.connect(str(source))
+        try:
+            src.backup(self.cx)
+        finally:
+            src.close()
+        self.cx.executescript(SCHEMA)
+        for k, v in conserves.items():
+            if v is not None:
+                self.definir_parametre(k, v)

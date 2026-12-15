@@ -27,8 +27,20 @@ async function appel<T>(methode: string, chemin: string, corps?: unknown): Promi
   return donnees as T;
 }
 
+async function envoyerFichier<T>(chemin: string, fichier: Blob): Promise<T> {
+  const reponse = await fetch(chemin, {
+    method: "POST", credentials: "same-origin",
+    headers: { "X-Acastrat": "1", "Content-Type": "application/octet-stream" }, body: fichier,
+  });
+  const donnees = await reponse.json().catch(() => null);
+  if (!reponse.ok) throw new ErreurApi(reponse.status, typeof donnees?.detail === "string" ? donnees.detail : `erreur ${reponse.status}`, donnees?.erreur);
+  return donnees as T;
+}
+
 export const api = {
   lire: <T,>(chemin: string) => appel<T>("GET", chemin),
   envoyer: <T,>(chemin: string, corps?: unknown) => appel<T>("POST", chemin, corps ?? {}),
   remplacer: <T,>(chemin: string, corps: unknown) => appel<T>("PUT", chemin, corps),
+  supprimer: <T,>(chemin: string) => appel<T>("DELETE", chemin),
+  envoyerFichier,
 };
