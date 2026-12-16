@@ -32,22 +32,7 @@ export function Synthese({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           aide={moi ? `Rang ${classement.findIndex((e) => e.entreprise === ctx.entreprise) + 1} sur ${classement.length}` : undefined} />
         <Indicateur libelle="Budget de la période suivante" valeur={centimes(r.rapport.budget_suivant)} />
       </div>
-      <Bloc titre="Vos marques">
-        <table className="tableau">
-          <thead><tr><th>Marque</th><th>Marché</th><th className="nombre">Prix</th><th className="nombre">Sièges vendus</th>
-            <th className="nombre">Chiffre d'affaires</th><th className="nombre">Part en volume</th><th className="nombre">Part en valeur</th></tr></thead>
-          <tbody>
-            {Object.entries(r.actualites.marches).flatMap(([k, m]) => m.marques.filter((b) => b.entreprise === ctx.entreprise).map((b) => (
-              <tr key={b.marque}>
-                <td>{b.nom} <span className="text-xs text-slate-400">{b.marque}</span></td><td>{ctx.nomMarche(k).split(" ")[0]}</td>
-                <td className="nombre">{fmt.prix(b.prix)}</td><td className="nombre">{fmt.entier(b.sieges)}</td>
-                <td className="nombre">{fmt.euros(b.valeur)}</td>
-                <td className="nombre">{fmt.pourcent(b.part_volume)}</td><td className="nombre">{fmt.pourcent(b.part_valeur)}</td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
-      </Bloc>
+      <VosMarques r={r} ctx={ctx} />
       {r.coach.actif && r.coach.affiches.length > 0 && (
         <Bloc titre="Coach">
           <div className="space-y-2">
@@ -84,7 +69,30 @@ export function Synthese({ r, ctx }: { r: Rapport; ctx: Contexte }) {
 // ----------------------------------------------------------------------------------------
 // Marchés et environnement (informations publiques)
 // ----------------------------------------------------------------------------------------
-export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+/** Vos marques : prix, ventes et parts de la période. */
+export function VosMarques({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  return (
+    <Bloc titre="Vos marques">
+        <table className="tableau">
+          <thead><tr><th>Marque</th><th>Marché</th><th className="nombre">Prix</th><th className="nombre">Sièges vendus</th>
+            <th className="nombre">Chiffre d'affaires</th><th className="nombre">Part en volume</th><th className="nombre">Part en valeur</th></tr></thead>
+          <tbody>
+            {Object.entries(r.actualites.marches).flatMap(([k, m]) => m.marques.filter((b) => b.entreprise === ctx.entreprise).map((b) => (
+              <tr key={b.marque}>
+                <td>{b.nom} <span className="text-xs text-slate-400">{b.marque}</span></td><td>{ctx.nomMarche(k).split(" ")[0]}</td>
+                <td className="nombre">{fmt.prix(b.prix)}</td><td className="nombre">{fmt.entier(b.sieges)}</td>
+                <td className="nombre">{fmt.euros(b.valeur)}</td>
+                <td className="nombre">{fmt.pourcent(b.part_volume)}</td><td className="nombre">{fmt.pourcent(b.part_valeur)}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
+      </Bloc>
+  );
+}
+
+/** Environnement économique et événements annoncés. */
+export function Environnement({ r }: { r: Rapport }) {
   const env = r.actualites.environnement;
   return (
     <div className="space-y-8">
@@ -112,6 +120,14 @@ export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           </ul>
         </Bloc>
       )}
+    </div>
+  );
+}
+
+/** Marques présentes sur chaque marché (informations publiques), triées par part en valeur. */
+export function MarquesDuMarche({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  return (
+    <div className="space-y-8">
       {parMarche(r.actualites.marches).map(([k, m]) => {
         const attributs = [...new Set(m.marques.flatMap((b) => Object.keys(b.attributs)))];
         return (
@@ -144,6 +160,15 @@ export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           </Bloc>
         );
       })}
+    </div>
+  );
+}
+
+export function Marches({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  return (
+    <div className="space-y-8">
+      <Environnement r={r} />
+      <MarquesDuMarche r={r} ctx={ctx} />
     </div>
   );
 }
@@ -223,15 +248,13 @@ function ListeObjets({ objets }: { objets: Record<string, unknown>[] }) {
 // ----------------------------------------------------------------------------------------
 // Opérations : décisions appliquées, ventes par canal, capacité, force commerciale
 // ----------------------------------------------------------------------------------------
-export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+/** Ce que le moteur a joué : prix, plans, publicité après les règles et les coupes. */
+export function DecisionsAppliquees({ r, ctx }: { r: Rapport; ctx: Contexte }) {
   const rap = r.rapport;
-  const marques = Object.keys(rap.ventes_canal);
-  const canaux = [...new Set(marques.flatMap((b) => Object.keys(rap.ventes_canal[b])))];
-  const cap = rap.capacite;
   const v = rap.validations;
   const mix = rap.decisions?.formulaires?.mix as Record<string, { prix: number; plan_capacite: number; pub: { budget: number } }> | undefined;
   return (
-    <div className="space-y-8">
+    <>
       {(mix || v) && (
         <Bloc titre="Décisions appliquées" note="Ce que le moteur a effectivement joué, après les règles (variation de prix, prix minimal) et les éventuelles coupes budgétaires.">
           {v?.decisions_par_defaut && <div className="mb-2"><Message type="erreur">Vos décisions n'étaient pas valides à la clôture : les décisions de la période précédente ont été reconduites.</Message></div>}
@@ -258,6 +281,17 @@ export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           )}
         </Bloc>
       )}
+    </>
+  );
+}
+
+/** Ventes par canal et ventes perdues. */
+export function VentesParCanal({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  const rap = r.rapport;
+  const marques = Object.keys(rap.ventes_canal);
+  const canaux = [...new Set(marques.flatMap((b) => Object.keys(rap.ventes_canal[b])))];
+  return (
+    <>
       <Bloc titre="Ventes par canal (sièges)">
         <table className="tableau">
           <thead><tr><th>Marque</th>{canaux.map((k) => <th key={k} className="nombre">{libelle(k)}</th>)}<th className="nombre">Total</th><th className="nombre">Ventes perdues</th></tr></thead>
@@ -271,6 +305,16 @@ export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           </tbody>
         </table>
       </Bloc>
+    </>
+  );
+}
+
+/** Capacité servie, intensité et coûts de service. */
+export function CapaciteServie({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  const rap = r.rapport;
+  const cap = rap.capacite;
+  return (
+    <>
       <Bloc titre="Capacité et coûts de service" note="Plafond : sièges que vous pouviez servir (1,2 × plan). Intensité : unités de calcul (UC) consommées par siège.">
         <table className="tableau">
           <thead><tr><th>Marque</th><th className="nombre">Plafond</th><th className="nombre">Sièges servis</th><th className="nombre">Intensité (UC/siège)</th>
@@ -292,6 +336,15 @@ export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           </p>
         ))}
       </Bloc>
+    </>
+  );
+}
+
+/** Effectifs commerciaux et mouvements. */
+export function EffectifsCommerciaux({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  const rap = r.rapport;
+  return (
+    <>
       <Bloc titre="Force commerciale">
         <table className="tableau">
           <thead><tr><th>Marque</th><th className="nombre">ETP Grands comptes</th><th className="nombre">ETP Intégrateurs</th></tr></thead>
@@ -305,6 +358,17 @@ export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
           <p key={f} className="mt-2 text-sm text-slate-600">Recrues : {fmt.entier(m.recrues)} · départs : {fmt.entier(m.departs)} · productivité : {fmt.pourcent(rap.force_commerciale.productivite[f])}</p>
         ))}
       </Bloc>
+    </>
+  );
+}
+
+export function Operations({ r, ctx }: { r: Rapport; ctx: Contexte }) {
+  return (
+    <div className="space-y-8">
+      <DecisionsAppliquees r={r} ctx={ctx} />
+      <VentesParCanal r={r} ctx={ctx} />
+      <CapaciteServie r={r} ctx={ctx} />
+      <EffectifsCommerciaux r={r} ctx={ctx} />
     </div>
   );
 }

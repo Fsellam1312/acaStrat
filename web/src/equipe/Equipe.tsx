@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../api";
 import { Chargement, Entete, Message, Statut } from "../commun";
 import { useFlux } from "../flux";
-import { Decisions } from "./decisions/Decisions";
-import { Resultats } from "./rapports/Resultats";
+import { EspaceDecisions, type Section } from "./decisions/Decisions";
+import { ContenuSection, Navigation } from "./Espace";
+import { useRapportEquipe } from "./rapports/donnees";
 
 type EtatEquipe = {
   session: string;
@@ -88,8 +89,10 @@ function Connexion() {
 
 function Accueil({ etat }: { etat: EtatEquipe }) {
   const client = useQueryClient();
-  const [vueChoisie, setVue] = useState<"decisions" | "resultats" | null>(null);
-  const vueActive = vueChoisie ?? (etat.statut === "ouverte" ? "decisions" : "resultats");
+  const [section, setSection] = useState<Section>("tableau");
+  const rap = useRapportEquipe(etat.entreprise, etat.publiee);
+  const terminee = etat.statut === "terminee";
+  const aller = (s: Section) => { setSection(s); window.scrollTo({ top: 0 }); };
   const deconnexion = useMutation({
     mutationFn: () => api.envoyer("/api/v1/equipe/deconnexion"),
     onSuccess: () => client.invalidateQueries({ queryKey: ["equipe"] }),
@@ -101,7 +104,7 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
     generation.current = etat.generation;
     client.removeQueries({ queryKey: ["equipe", "rapport"] });
     client.invalidateQueries({ queryKey: ["equipe"] });
-    setVue(null);
+    setSection("tableau");
   }, [etat.generation, client]);
 
   return (
@@ -120,31 +123,24 @@ function Accueil({ etat }: { etat: EtatEquipe }) {
           </>
         }
       />
-      <main key={etat.generation} className="mx-auto max-w-7xl space-y-6 p-3 sm:p-6">
-        {etat.entrainement && (
-          <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-900">
-            <strong>Période d'entraînement.</strong> Explorez les onglets, essayez des décisions : ces résultats ne comptent pas.
-            Ensuite, la partie recommencera à zéro avec le même code d'équipe.
-          </div>
-        )}
-        {!etat.entrainement && etat.generation > 0 && etat.periode === 1 && etat.publiee === 0 && (
-          <Message type="succes">C'est parti : la vraie partie commence. Tout est revenu au point de départ ; vos décisions comptent désormais.</Message>
-        )}
-        <div className="flex gap-2">
-          {([["decisions", `Décisions de la période ${etat.periode}`], ["resultats", "Résultats"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setVue(k)}
-              className={`rounded-md px-4 py-2 text-sm font-medium ${vueActive === k ? "bg-accent-600 text-white shadow-[0_0_20px_rgb(91_92_240/0.4)]" : "border border-white/[0.07] bg-surface/70 text-slate-700 hover:bg-slate-100"}`}>
-              {l}
-            </button>
-          ))}
+      <EspaceDecisions key={etat.generation} periode={etat.periode} statut={etat.statut} actif={!terminee}>
+        <div className="mx-auto flex max-w-[92rem] flex-col gap-4 p-3 sm:p-6 lg:flex-row lg:gap-6">
+          <Navigation section={section} aller={aller} etudesLivrees={(rap.donnees?.etudes ?? []).map((e) => e.type)} />
+          <main className="min-w-0 flex-1 space-y-5">
+            {etat.entrainement && (
+              <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-900">
+                <strong>Période d'entraînement.</strong> Explorez les sections, essayez des décisions : ces résultats ne comptent pas.
+                Ensuite, la partie recommencera à zéro avec le même code d'équipe.
+              </div>
+            )}
+            {!etat.entrainement && etat.generation > 0 && etat.periode === 1 && etat.publiee === 0 && (
+              <Message type="succes">C'est parti : la vraie partie commence. Tout est revenu au point de départ ; vos décisions comptent désormais.</Message>
+            )}
+            <ContenuSection section={section} rap={rap} aller={aller} terminee={terminee} />
+            <p className="text-right text-xs"><a className="lien" href="/api/v1/equipe/export.xlsx">Télécharger vos rapports (Excel)</a></p>
+          </main>
         </div>
-        {vueActive === "decisions" ? (
-          etat.statut === "terminee" ? <Message type="info">La partie est terminée. Merci !</Message>
-            : <Decisions periode={etat.periode} statut={etat.statut} />
-        ) : (
-          <Resultats entreprise={etat.entreprise} publiee={etat.publiee} />
-        )}
-      </main>
+      </EspaceDecisions>
     </div>
   );
 }

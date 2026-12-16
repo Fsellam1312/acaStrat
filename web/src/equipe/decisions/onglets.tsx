@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { fmt } from "../../format";
 import { libelle, parMarche, UNITES, UTILITE_ETUDES } from "../libelles";
 import { BoutonLien, Case, ChampNombre, Choix, Note, Texte, useEnErreur } from "./champs";
@@ -60,109 +61,156 @@ function RepartitionChamps({ cles, valeurs, onChange, chemin, desactive }: {
 }
 
 // ----------------------------------------------------------------------------------------
-// Mix marketing
+// Mix marketing, découpé par domaine : prix, communication, positionnement, plan de capacité
 // ----------------------------------------------------------------------------------------
-export function OngletMix({ d, maj, aide }: Props) {
+type MajMix = (f: (x: Mix) => void) => void;
+
+/** Une carte par marque de l'équipe, avec son mix courant. */
+function ParMarque({ d, maj, aide, rendu }: Props & { rendu: (m: MarqueEquipe, mix: Mix, majMix: MajMix, libre: boolean) => ReactNode }) {
   const marques = marquesEquipe(aide, d);
   const modifiees = new Set(d.portefeuille.filter((o) => o.action === "modifier").map((o) => o.marque));
+  if (!marques.length) return <Note>Aucune marque pour l'instant : lancez-en une dans la section Produits.</Note>;
   return (
-    <div className="space-y-5">
-      <Note>
-        Prix public annuel par siège, plan de capacité (sièges que vous prévoyez de servir) et publicité. Le prix ne peut varier que de
-        ±{fmt.pourcent(aide.variation_max)} par rapport à la période précédente, sauf l'année d'un lancement ou d'une modification de la marque.
-        Le prix minimal évite la vente à perte (anti-dumping).
-      </Note>
-      {marques.map((m) => (
-        <CarteMarque key={m.id} m={m} mix={d.mix[m.id]} aide={aide} libre={m.nouvelle || modifiees.has(m.id)}
-          maj={(f) => maj((x) => f(x.mix[m.id]))} />
-      ))}
+    <div className="space-y-4">
+      {marques.map((m) => {
+        const mix = d.mix[m.id];
+        if (!mix) return null;
+        return (
+          <section key={m.id} className="rounded-lg border border-slate-200 p-4">
+            <h3 className="mb-3 font-semibold">
+              {m.nom} <span className="text-sm font-normal text-slate-400">{m.id} · {aide.regles.marches[m.marche]?.nom}</span>
+              {m.nouvelle && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">lancement</span>}
+            </h3>
+            {rendu(m, mix, (f) => maj((x) => f(x.mix[m.id])), m.nouvelle || modifiees.has(m.id))}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-function CarteMarque({ m, mix, aide, libre, maj }: {
-  m: MarqueEquipe; mix: Mix | undefined; aide: Aide; libre: boolean; maj: (f: (x: Mix) => void) => void;
-}) {
-  if (!mix) return null;
-  const regles = aide.regles.marches[m.marche];
-  const c = `mix.${m.id}`;
-  const bornes = m.prix_precedent != null && !libre
-    ? [m.prix_precedent * (1 - aide.variation_max), m.prix_precedent * (1 + aide.variation_max)] : null;
-  const pubNulle = !mix.pub.budget;
-  const dimensions: [string, string][] = [
-    ...Object.entries(regles.attributs).map(([k, a]): [string, string] => [k, `${a.nom} (échelle 1 à 7)`]),
-    ...regles.axes_carte.map((k): [string, string] => [k, `Axe ${libelle(k)} (−10 à +10)`]),
-  ];
+export function DecisionsPrix(props: Props) {
+  const { aide } = props;
   return (
-    <section className="rounded-lg border border-slate-200 p-4">
-      <h3 className="mb-3 font-semibold">
-        {m.nom} <span className="text-sm font-normal text-slate-400">{m.id} · {regles.nom}</span>
-        {m.nouvelle && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">lancement</span>}
-      </h3>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-3">
-          <div>
-            <span className="etiquette">Prix annuel par siège</span>
-            <ChampNombre valeur={mix.prix} suffixe="€" chemin={`${c}.prix`} onChange={(x) => maj((v) => { v.prix = x; })} />
+    <div className="space-y-4">
+      <Note>
+        Prix public annuel par siège. Il ne peut varier que de ±{fmt.pourcent(aide.variation_max)} par rapport à la période précédente,
+        sauf l'année d'un lancement ou d'une modification de la marque. Le prix minimal évite la vente à perte (anti-dumping).
+      </Note>
+      <ParMarque {...props} rendu={(m, mix, majMix, libre) => {
+        const bornes = m.prix_precedent != null && !libre
+          ? [m.prix_precedent * (1 - aide.variation_max), m.prix_precedent * (1 + aide.variation_max)] : null;
+        return (
+          <div className="flex flex-wrap items-end gap-6">
+            <div>
+              <span className="etiquette">Prix annuel par siège</span>
+              <ChampNombre valeur={mix.prix} suffixe="€" chemin={`mix.${m.id}.prix`} onChange={(x) => majMix((v) => { v.prix = x; })} />
+            </div>
             <Note>
               {m.prix_precedent != null && <>Précédent : {fmt.prix(m.prix_precedent)}. </>}
               {bornes && <>Autorisé : {fmt.prix(bornes[0])} à {fmt.prix(bornes[1])}. </>}
               {m.prix_minimal != null && <>Minimum : {fmt.prix(m.prix_minimal)}.</>}
             </Note>
           </div>
-          <div>
-            <span className="etiquette">Plan de capacité</span>
-            <ChampNombre valeur={mix.plan_capacite} entier suffixe="sièges" largeur="w-44" chemin={`${c}.plan_capacite`}
-              onChange={(x) => maj((v) => { v.plan_capacite = x ?? 0; })} />
-            <Note>Vous servirez jusqu'à 1,2 fois ce plan ; au-delà, les ventes sont perdues.</Note>
-          </div>
-          <div>
-            <span className="etiquette">Budget publicitaire</span>
-            <ChampNombre valeur={mix.pub.budget} suffixe="€" largeur="w-40" chemin={`${c}.pub.budget`}
-              onChange={(x) => maj((v) => { v.pub.budget = x ?? 0; })} />
-          </div>
-          <div>
-            <span className="etiquette">Part consacrée à la recherche publicitaire</span>
-            <ChampNombre valeur={mix.pub.part_recherche} echelle={100} suffixe="%" largeur="w-24" chemin={`${c}.pub.part_recherche`}
-              desactive={pubNulle} onChange={(x) => maj((v) => { v.pub.part_recherche = x ?? 0; })} />
-            <Note>Au plus {fmt.pourcent(aide.regles.part_recherche_max)}. Améliore l'efficacité des messages.</Note>
-          </div>
-        </div>
+        );
+      }} />
+    </div>
+  );
+}
+
+export function DecisionsPlanCapacite(props: Props) {
+  return (
+    <div className="space-y-4">
+      <Note>Plan de capacité : les sièges que vous prévoyez de servir. Vous servirez jusqu'à 1,2 fois ce plan ; au-delà, les ventes sont perdues.</Note>
+      <ParMarque {...props} rendu={(m, mix, majMix) => (
         <div>
-          <span className="etiquette">Segments ciblés par la publicité</span>
-          <RepartitionChamps cles={regles.segments} valeurs={mix.pub.segments} chemin={`${c}.pub.segments`} desactive={pubNulle}
-            onChange={(r) => maj((v) => { v.pub.segments = r; })} />
+          <span className="etiquette">Plan de capacité</span>
+          <ChampNombre valeur={mix.plan_capacite} entier suffixe="sièges" largeur="w-44" chemin={`mix.${m.id}.plan_capacite`}
+            onChange={(x) => majMix((v) => { v.plan_capacite = x ?? 0; })} />
         </div>
-        <div>
-          <span className="etiquette">Répartition entre médias</span>
-          <RepartitionChamps cles={aide.regles.categories_media} valeurs={mix.pub.medias} chemin={`${c}.pub.medias`} desactive={pubNulle}
-            onChange={(r) => maj((v) => { v.pub.medias = r; })} />
-        </div>
-      </div>
-      <div className="mt-4 border-t border-slate-100 pt-3">
-        <span className="etiquette">Objectifs perceptuels de la publicité (facultatif, {aide.regles.max_dimensions_objectif} au plus)</span>
-        <div className="space-y-2">
-          {mix.objectifs_perceptuels.map((o, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
-              <Choix valeur={o.dimension} options={dimensions} largeur="w-72" chemin={`${c}.objectifs_perceptuels[${i}].dimension`}
-                onChange={(v) => maj((x) => { x.objectifs_perceptuels[i].dimension = v; })} />
-              <span className="text-sm text-slate-600">cible</span>
-              <ChampNombre valeur={o.cible} largeur="w-24" chemin={`${c}.objectifs_perceptuels[${i}].cible`}
-                onChange={(v) => maj((x) => { x.objectifs_perceptuels[i].cible = v ?? 0; })} />
-              <BoutonLien onClick={() => maj((x) => { x.objectifs_perceptuels.splice(i, 1); })}>Retirer</BoutonLien>
+      )} />
+    </div>
+  );
+}
+
+export function DecisionsPub(props: Props) {
+  const { aide } = props;
+  return (
+    <ParMarque {...props} rendu={(m, mix, majMix) => {
+      const c = `mix.${m.id}`;
+      const regles = aide.regles.marches[m.marche];
+      const pubNulle = !mix.pub.budget;
+      return (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="space-y-3">
+            <div>
+              <span className="etiquette">Budget publicitaire</span>
+              <ChampNombre valeur={mix.pub.budget} suffixe="€" largeur="w-40" chemin={`${c}.pub.budget`}
+                onChange={(x) => majMix((v) => { v.pub.budget = x ?? 0; })} />
             </div>
-          ))}
-          {mix.objectifs_perceptuels.length < aide.regles.max_dimensions_objectif && (
-            <BoutonLien onClick={() => maj((x) => {
-              const libres = dimensions.map(([k]) => k).filter((k) => !x.objectifs_perceptuels.some((o) => o.dimension === k));
-              const k = libres[0];
-              x.objectifs_perceptuels.push({ dimension: k, cible: k in regles.attributs ? 4 : 0 });
-            })}>+ Ajouter un objectif</BoutonLien>
-          )}
+            <div>
+              <span className="etiquette">Part consacrée à la recherche publicitaire</span>
+              <ChampNombre valeur={mix.pub.part_recherche} echelle={100} suffixe="%" largeur="w-24" chemin={`${c}.pub.part_recherche`}
+                desactive={pubNulle} onChange={(x) => majMix((v) => { v.pub.part_recherche = x ?? 0; })} />
+              <Note>Au plus {fmt.pourcent(aide.regles.part_recherche_max)}. Améliore l'efficacité des messages.</Note>
+            </div>
+          </div>
+          <div>
+            <span className="etiquette">Segments ciblés par la publicité</span>
+            <RepartitionChamps cles={regles.segments} valeurs={mix.pub.segments} chemin={`${c}.pub.segments`} desactive={pubNulle}
+              onChange={(r) => majMix((v) => { v.pub.segments = r; })} />
+          </div>
+          <div>
+            <span className="etiquette">Répartition entre médias</span>
+            <RepartitionChamps cles={aide.regles.categories_media} valeurs={mix.pub.medias} chemin={`${c}.pub.medias`} desactive={pubNulle}
+              onChange={(r) => majMix((v) => { v.pub.medias = r; })} />
+          </div>
         </div>
-        <Note>La publicité déplace progressivement la perception de la marque vers la cible, dans la limite de ce que le produit rend crédible.</Note>
-      </div>
-    </section>
+      );
+    }} />
+  );
+}
+
+export function DecisionsPositionnement(props: Props) {
+  const { aide } = props;
+  return (
+    <div className="space-y-4">
+      <Note>
+        Objectifs perceptuels de la publicité (facultatif, {aide.regles.max_dimensions_objectif} au plus par marque) : la publicité déplace
+        progressivement la perception de la marque vers la cible, dans la limite de ce que le produit rend crédible. Sans budget publicitaire,
+        ils n'ont pas d'effet (section Communication).
+      </Note>
+      <ParMarque {...props} rendu={(m, mix, majMix) => {
+        const c = `mix.${m.id}`;
+        const regles = aide.regles.marches[m.marche];
+        const dimensions: [string, string][] = [
+          ...Object.entries(regles.attributs).map(([k, a]): [string, string] => [k, `${a.nom} (échelle 1 à 7)`]),
+          ...regles.axes_carte.map((k): [string, string] => [k, `Axe ${libelle(k)} (−10 à +10)`]),
+        ];
+        return (
+          <div className="space-y-2">
+            {mix.objectifs_perceptuels.length === 0 && <Note>Aucun objectif : la publicité entretient la perception actuelle.</Note>}
+            {mix.objectifs_perceptuels.map((o, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <Choix valeur={o.dimension} options={dimensions} largeur="w-72" chemin={`${c}.objectifs_perceptuels[${i}].dimension`}
+                  onChange={(v) => majMix((x) => { x.objectifs_perceptuels[i].dimension = v; })} />
+                <span className="text-sm text-slate-600">cible</span>
+                <ChampNombre valeur={o.cible} largeur="w-24" chemin={`${c}.objectifs_perceptuels[${i}].cible`}
+                  onChange={(v) => majMix((x) => { x.objectifs_perceptuels[i].cible = v ?? 0; })} />
+                <BoutonLien onClick={() => majMix((x) => { x.objectifs_perceptuels.splice(i, 1); })}>Retirer</BoutonLien>
+              </div>
+            ))}
+            {mix.objectifs_perceptuels.length < aide.regles.max_dimensions_objectif && (
+              <BoutonLien onClick={() => majMix((x) => {
+                const libres = dimensions.map(([k]) => k).filter((k) => !x.objectifs_perceptuels.some((o) => o.dimension === k));
+                const k = libres[0];
+                x.objectifs_perceptuels.push({ dimension: k, cible: k in regles.attributs ? 4 : 0 });
+              })}>+ Ajouter un objectif</BoutonLien>
+            )}
+          </div>
+        );
+      }} />
+    </div>
   );
 }
 
@@ -296,7 +344,7 @@ export function OngletRD({ d, maj, aide }: Props) {
       <Note>
         Un projet développe une nouvelle version de produit. Il s'achève quand le budget cumulé atteint le budget requis (inconnu : une étude
         de faisabilité, à {fmt.euros(aide.regles.cout_faisabilite)}, le donne exactement à la période suivante ; l'estimation immédiate, gratuite,
-        est approximative et optimiste). Un projet achevé permet de lancer ou de modifier une marque (onglet Portefeuille).
+        est approximative et optimiste). Un projet achevé permet de lancer ou de modifier une marque (section Produits).
         Au plus {aide.regles.max_projets_actifs} projets actifs et {aide.regles.max_estimations} estimations par période.
       </Note>
       <section>
@@ -421,7 +469,7 @@ export function OngletPortefeuille({ d, maj, aide }: Props) {
     <div className="space-y-6">
       <Note>
         Lancer une nouvelle marque ou modifier une marque existante demande un projet R&D achevé sur le même marché. La marque lancée apparaît
-        ensuite dans les onglets Marques et Force commerciale : fixez son prix, son plan de capacité et sa publicité. Retirer une marque a un coût.
+        ensuite dans les sections Prix, Communication, Force de vente et Capacité : fixez son prix, sa publicité et son plan de capacité. Retirer une marque a un coût.
       </Note>
       <section>
         <h3 className="titre-carte">Projets achevés disponibles</h3>

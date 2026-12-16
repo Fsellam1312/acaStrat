@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { fmt } from "../../format";
 import { libelle } from "../libelles";
 import { Carte, couleurEntreprise, GRIS, type Point } from "./graphiques";
@@ -36,10 +36,10 @@ function infobulle(ligne: Ligne, cle: string): string | undefined {
   return morceaux.length ? morceaux.join(" · ") : undefined;
 }
 
-export function Etudes({ etudes, ctx }: { etudes: Etude[]; ctx: Contexte }) {
+export function Etudes({ etudes, ctx, vide }: { etudes: Etude[]; ctx: Contexte; vide?: ReactNode }) {
   const [choisie, setChoisie] = useState(0);
   if (!etudes.length) {
-    return <p className="text-sm text-slate-500">Aucune étude livrée pour cette période. Commandez-en dans l'onglet Études de vos décisions.</p>;
+    return <p className="text-sm text-slate-500">{vide ?? "Aucune étude livrée pour cette période. Commandez-en dans la section Marché."}</p>;
   }
   const e = etudes[Math.min(choisie, etudes.length - 1)];
   return (

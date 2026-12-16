@@ -72,11 +72,11 @@ export function Animation() {
           <Tableau entetes={["Question", "Réponse"]} lignes={[
             ["« Notre budget a baissé. »", "Il vaut 20 % de la contribution nette de la période précédente : être rentable aujourd'hui finance demain."],
             ["« Mon prix est refusé. »", "Il ne peut varier que de ±30 % par période (sauf lancement ou modification) et ne peut pas descendre sous le prix minimal affiché sous le champ."],
-            ["« On a vendu moins que prévu. »", "Onglet Opérations des résultats : ventes perdues par manque de capacité ? On sert au plus 1,2 fois le plan de capacité."],
-            ["« Comment lancer un produit ? »", "Un projet R&D sur le marché visé ; quand il est achevé, l'onglet Portefeuille permet de lancer la marque. Sur Codeq, c'est la seule façon d'entrer."],
-            ["« Un coéquipier a enregistré entre-temps. »", "Recharger. Conseiller de se répartir les onglets : un rôle par personne (prix et publicité, commerciaux, R&D, études)."],
+            ["« On a vendu moins que prévu. »", "Section Capacité de l'équipe : ventes perdues par manque de capacité ? On sert au plus 1,2 fois le plan de capacité."],
+            ["« Comment lancer un produit ? »", "Un projet R&D sur le marché visé ; quand il est achevé, la section Produits permet de lancer la marque. Sur Codeq, c'est la seule façon d'entrer."],
+            ["« Un coéquipier a enregistré entre-temps. »", "Recharger. Conseiller de se répartir les sections : un rôle par personne (prix et communication, force de vente, R&D, marché et études)."],
             ["« Les bots trichent ? »", "Non : ils reçoivent exactement les mêmes informations que les équipes et décident avec les mêmes règles."],
-            ["« Qu'est-ce qui marche ? »", "Ne pas répondre sur le fond. Renvoyer vers les études, l'onglet Analyse (pourquoi les résultats ont changé) et le coach de la Synthèse."],
+            ["« Qu'est-ce qui marche ? »", "Ne pas répondre sur le fond. Renvoyer vers les études, l'analyse de la section Finances (pourquoi les résultats ont changé) et le coach du tableau de bord."],
           ]} />
           <p className="text-slate-500">Ne projetez jamais « Résultats internes » : ils montrent les valeurs exactes et le raisonnement des bots.</p>
         </Partie>
@@ -111,7 +111,7 @@ export function Animation() {
             <li>« Votre prix disait-il la même chose que votre produit ? »</li>
             <li>« Combien vous ont coûté vos erreurs de prévision de capacité, d'un côté et de l'autre ? »</li>
             <li>« Qu'avez-vous sacrifié cette année pour l'année suivante ? »</li>
-            <li>« Quelle part de l'écart entre prévu et réalisé vient de vous, des concurrents, du marché ? » (onglet Analyse)</li>
+            <li>« Quelle part de l'écart entre prévu et réalisé vient de vous, des concurrents, du marché ? » (section Finances, analyse)</li>
             <li>« Codeq : trop tôt, trop tard ou au bon moment ? Qu'est-ce qui le montrait ? »</li>
           </ul>
         </Partie>

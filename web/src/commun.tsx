@@ -4,7 +4,7 @@ import { STATUTS } from "./format";
 export function Entete({ titre, sousTitre, droite, large = false }: { titre: string; sousTitre?: string; droite?: ReactNode; large?: boolean }) {
   return (
     <header className="z-30 border-b sm:sticky sm:top-0 border-white/[0.07] bg-fond/70 backdrop-blur-xl">
-      <div className={`mx-auto flex ${large ? "max-w-7xl" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:px-6`}>
+      <div className={`mx-auto flex ${large ? "max-w-[92rem]" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:px-6`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="logo">acaStrat</span>
           <div>

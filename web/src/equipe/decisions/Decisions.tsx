@@ -1,48 +1,84 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ErreurApi } from "../../api";
 import { Chargement, Message } from "../../commun";
 import { fmt } from "../../format";
 import { libelle } from "../libelles";
 import { ErreurContexte, LectureSeule } from "./champs";
-import {
-  marquesEquipe, OngletCapacite, OngletEtudes, OngletForce, OngletInitiatives, OngletJournal, OngletMix, OngletPortefeuille, OngletRD,
-} from "./onglets";
+import { marquesEquipe, type MarqueEquipe } from "./onglets";
 import type { Formulaire, JeuDecisions, Journal, ResultatVerification } from "./types";
 
-const ONGLETS = [
-  ["mix", "Marques et publicité"],
-  ["force_commerciale", "Force commerciale"],
-  ["capacite", "Capacité"],
-  ["rd", "R&D"],
-  ["portefeuille", "Portefeuille"],
-  ["etudes", "Études"],
-  ["initiatives", "Initiatives"],
-  ["journal", "Journal"],
-] as const;
-type Onglet = (typeof ONGLETS)[number][0];
+/** Sections de l'espace équipe : chaque section réunit les données d'un domaine et les décisions qui s'y rapportent. */
+export type Section = "tableau" | "marche" | "produits" | "positionnement" | "prix" | "communication" | "force" | "capacite" | "rd"
+  | "finances" | "envoi";
 
-/** Onglet concerné par un chemin d'erreur du moteur (« mix.F1-D-01.prix », « rd[2].budget »…). */
-function ongletDe(chemin: string): Onglet | null {
-  const tete = chemin.split(/[.[]/)[0];
-  if (tete === "estimations_immediates") return "rd";
-  return (ONGLETS.find(([k]) => k === tete)?.[0] as Onglet | undefined) ?? null;
+/** Section concernée par un chemin d'erreur du moteur (« mix.F1-D-01.prix », « rd[2].budget »…). */
+export function sectionDe(chemin: string): Section | null {
+  const morceaux = chemin.split(/[.[\]]+/).filter(Boolean);
+  const tete = morceaux[0];
+  if (tete === "mix") {
+    const champ = morceaux[2];
+    if (champ === "prix") return "prix";
+    if (champ === "plan_capacite") return "capacite";
+    if (champ === "objectifs_perceptuels") return "positionnement";
+    return "communication";
+  }
+  const table: Record<string, Section> = {
+    force_commerciale: "force", capacite: "capacite", rd: "rd", estimations_immediates: "rd", portefeuille: "produits",
+    etudes: "marche", initiatives: "finances", journal: "envoi",
+  };
+  return table[tete] ?? null;
 }
 
 const DELAI_ENREGISTREMENT = 1200;
 
-export function Decisions({ periode, statut }: { periode: number; statut: string }) {
+type EtatEnreg = "" | "attente" | "encours" | "erreur" | "conflit";
+
+/** Tout ce dont les sections ont besoin pour afficher et modifier les décisions de la période. */
+export type EditeurValeur = {
+  periode: number;
+  d: JeuDecisions;
+  maj: (f: (x: JeuDecisions) => void) => void;
+  aide: Formulaire["aide"];
+  lecture: boolean;
+  marques: MarqueEquipe[];
+  journal: Journal;
+  setJournal: (j: Journal) => void;
+  prets: NonNullable<Formulaire["prets"]>;
+  erreur: { chemin: string; message: string } | null;
+  sectionErreur: Section | null;
+  soumis: boolean;
+  modifie: boolean;
+  version: number;
+  auteur: string | null;
+  etatEnregistrement: EtatEnreg;
+  messageEnregistrement: string;
+  validation: ResultatVerification["validation"];
+  verifEnCours: boolean;
+  remettre: () => void;
+  remiseEnCours: boolean;
+  erreurRemise: string | null;
+  repartir: () => void;
+  reconduire: () => void;
+};
+
+const EditeurContexte = createContext<EditeurValeur | null>(null);
+/** Décisions de la période en cours (null pendant le chargement ou quand la partie est terminée). */
+export const useEditeur = () => useContext(EditeurContexte);
+
+/** Charge le formulaire de la période et le met à disposition des sections ; les enfants restent affichés pendant le chargement. */
+export function EspaceDecisions({ periode, statut, actif, children }: { periode: number; statut: string; actif: boolean; children: ReactNode }) {
   const form = useQuery({
     queryKey: ["equipe", "formulaire", periode, statut],
     queryFn: () => api.lire<Formulaire>("/api/v1/equipe/formulaire"),
     refetchInterval: 10000,
+    enabled: actif,
   });
-  if (form.isPending) return <Chargement />;
-  if (form.error) return <Message type="erreur">{form.error.message}</Message>;
-  return <Editeur key={`${form.data.periode}-${form.data.modifiable}`} serveur={form.data} recharger={() => form.refetch()} />;
+  if (!actif || !form.data) return <EditeurContexte.Provider value={null}>{children}</EditeurContexte.Provider>;
+  return <Editeur key={`${form.data.periode}-${form.data.modifiable}`} serveur={form.data} recharger={() => form.refetch()}>{children}</Editeur>;
 }
 
-function Editeur({ serveur, recharger }: { serveur: Formulaire; recharger: () => void }) {
+function Editeur({ serveur, recharger, children }: { serveur: Formulaire; recharger: () => void; children: ReactNode }) {
   const client = useQueryClient();
   const aide = serveur.aide;
   const [d, setD] = useState<JeuDecisions>(serveur.decisions);
@@ -51,12 +87,11 @@ function Editeur({ serveur, recharger }: { serveur: Formulaire; recharger: () =>
   const [soumis, setSoumis] = useState(serveur.soumis);
   const [auteur, setAuteur] = useState(serveur.auteur);
   const [modifie, setModifie] = useState(false);
-  const [etatEnregistrement, setEtatEnregistrement] = useState<"" | "attente" | "encours" | "erreur" | "conflit">("");
+  const [etatEnregistrement, setEtatEnregistrement] = useState<EtatEnreg>("");
   const [messageEnregistrement, setMessageEnregistrement] = useState("");
   const [verif, setVerif] = useState<ResultatVerification | null>(null);
   const [derniereValidation, setDerniereValidation] = useState<ResultatVerification["validation"]>(null);
   const [verifEnCours, setVerifEnCours] = useState(false);
-  const [onglet, setOnglet] = useState<Onglet>("mix");
   const revision = useRef(0);
   const lecture = !serveur.modifiable;
 
@@ -165,83 +200,105 @@ function Editeur({ serveur, recharger }: { serveur: Formulaire; recharger: () =>
   };
 
   const erreur = verif?.erreur ?? null;
-  const ongletErreur = erreur ? ongletDe(erreur.chemin) : null;
-  const marques = marquesEquipe(aide, d);
-  const props = { d, maj, aide };
-
+  const valeur: EditeurValeur = {
+    periode: serveur.periode, d, maj, aide, lecture, marques: marquesEquipe(aide, d), journal, setJournal, prets: serveur.prets ?? [],
+    erreur, sectionErreur: erreur ? sectionDe(erreur.chemin) : null, soumis, modifie, version, auteur, etatEnregistrement,
+    messageEnregistrement, validation: derniereValidation, verifEnCours, remettre: () => remettre.mutate(), remiseEnCours: remettre.isPending,
+    erreurRemise: remettre.error ? remettre.error.message : null, repartir,
+    reconduire: () => maj((x) => Object.assign(x, structuredClone(aide.defaut))),
+  };
   return (
-    <LectureSeule.Provider value={lecture}>
-      <ErreurContexte.Provider value={erreur?.chemin ?? null}>
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section className="carte">
-            <nav className="-mx-4 -mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-white/[0.07] px-3 pt-1 sm:-mx-5 sm:-mt-5">
-              {ONGLETS.map(([k, l]) => (
-                <button key={k} onClick={() => setOnglet(k)}
-                  className={`onglet ${onglet === k ? "onglet-actif" : ""}`}>
-                  {l}
-                  {ongletErreur === k && <span className="absolute right-1 top-1.5 h-2 w-2 rounded-full bg-red-500" />}
-                </button>
-              ))}
-            </nav>
-            {lecture && <div className="mb-4"><Message type="info">La période est clôturée : vos décisions ne sont plus modifiables.</Message></div>}
-            {(serveur.prets ?? []).map((p, i) => (
-              <div key={i} className="mb-4">
-                <Message type="info">
-                  L'animateur vous a accordé un prêt de {fmt.euros(p.montant)} au taux de {fmt.pourcent(p.taux)} sur {p.duree} périodes. Il est déjà inclus dans votre budget de la période.
-                </Message>
-              </div>
-            ))}
-            {onglet === "mix" && <OngletMix {...props} />}
-            {onglet === "force_commerciale" && <OngletForce {...props} />}
-            {onglet === "capacite" && <OngletCapacite {...props} />}
-            {onglet === "rd" && <OngletRD {...props} />}
-            {onglet === "portefeuille" && <OngletPortefeuille {...props} />}
-            {onglet === "etudes" && <OngletEtudes {...props} />}
-            {onglet === "initiatives" && <OngletInitiatives {...props} />}
-            {onglet === "journal" && <OngletJournal journal={journal} setJournal={setJournal} marques={marques} />}
-          </section>
+    <EditeurContexte.Provider value={valeur}>
+      <LectureSeule.Provider value={lecture}>
+        <ErreurContexte.Provider value={erreur?.chemin ?? null}>{children}</ErreurContexte.Provider>
+      </LectureSeule.Provider>
+    </EditeurContexte.Provider>
+  );
+}
 
-          <aside className="space-y-4 lg:sticky lg:top-4">
-            <section className="carte space-y-3">
-              <h2 className="titre-carte !mb-0">Période {serveur.periode}</h2>
-              <EtatEnregistrement etat={etatEnregistrement} message={messageEnregistrement} modifie={modifie} version={version}
-                auteur={auteur} repartir={repartir} />
-              {erreur && (
-                <Message type="erreur">
-                  <div className="font-medium">À corriger avant de remettre :</div>
-                  <div>{erreur.message}</div>
-                  {ongletErreur && ongletErreur !== onglet && (
-                    <button className="mt-1 text-xs font-medium underline" onClick={() => setOnglet(ongletErreur)}>
-                      Aller à l'onglet {ONGLETS.find(([k]) => k === ongletErreur)?.[1]}
-                    </button>
-                  )}
-                </Message>
-              )}
-              {soumis ? (
-                <Message type="succes">Décisions remises. Vous pouvez encore les modifier tant que la période est ouverte : il faudra alors les remettre à nouveau.</Message>
-              ) : !lecture && (
-                <Note>Le dernier état enregistré est joué à la clôture s'il est valide, même sans être remis. « Remettre » signale à l'enseignant que vous avez terminé.</Note>
-              )}
-              {!lecture && (
-                <button className="bouton w-full" disabled={soumis || modifie || etatEnregistrement !== "" || !!erreur || verifEnCours || remettre.isPending}
-                  onClick={() => remettre.mutate()}>
-                  {soumis ? "✓ Remises" : remettre.isPending ? "Remise…" : "Remettre les décisions"}
-                </button>
-              )}
-              {remettre.error && <Message type="erreur">{remettre.error.message}</Message>}
-              {!lecture && (
-                <button className="w-full text-xs text-slate-500 hover:underline" onClick={() => {
-                  if (confirm("Revenir aux décisions de la période précédente (reconduction) ? Vos saisies de cette période seront perdues.")) {
-                    maj((x) => Object.assign(x, structuredClone(aide.defaut)));
-                  }
-                }}>Revenir aux décisions reconduites</button>
-              )}
-            </section>
-            <Budget budget={aide.budget} v={derniereValidation} perime={!!erreur} enCours={verifEnCours} marques={marques} />
-          </aside>
+/** Peut-on remettre maintenant ? */
+const remettable = (e: EditeurValeur) =>
+  !e.soumis && !e.modifie && e.etatEnregistrement === "" && !e.erreur && !e.verifEnCours && !e.remiseEnCours;
+
+/** Bandeau compact, en haut de chaque section : enregistrement, budget restant, erreur à corriger, remise. */
+export function BarreEtat({ aller }: { aller: (s: Section) => void }) {
+  const e = useEditeur();
+  if (!e) return null;
+  const v = e.validation;
+  const budget = e.aide.budget;
+  const reste = v ? budget - v.engagements_avant : null;
+  const part = v && budget > 0 ? Math.min(1, v.engagements_avant / budget) : 0;
+  return (
+    <div className="carte !py-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="text-sm font-semibold text-slate-900">Décisions de la période {e.periode}</div>
+        <div className="min-w-0 flex-1 text-xs"><EtatEnregistrement e={e} /></div>
+        <div className="flex min-w-[14rem] flex-1 items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" title="Part du budget engagée">
+            <div className={`h-full rounded-full ${reste != null && reste < 0 ? "bg-red-500" : "bg-accent-500"}`} style={{ width: `${(reste != null && reste < 0 ? 1 : part) * 100}%` }} />
+          </div>
+          <span className={`whitespace-nowrap text-sm tabular-nums ${reste != null && reste < 0 ? "font-semibold text-red-700" : "text-slate-700"}`}>
+            {reste == null ? "—" : reste < 0 ? `Dépassement ${fmt.euros(-reste)}` : `Reste ${fmt.euros(reste)}`}
+          </span>
         </div>
-      </ErreurContexte.Provider>
-    </LectureSeule.Provider>
+        {!e.lecture && (
+          e.soumis ? <span className="text-sm font-medium text-emerald-700">✓ Remises</span>
+            : <button className="bouton !py-1.5" disabled={!remettable(e)} onClick={e.remettre}>{e.remiseEnCours ? "Remise…" : "Remettre"}</button>
+        )}
+      </div>
+      {e.erreur && (
+        <div className="text-sm text-red-700">
+          À corriger : {e.erreur.message}{" "}
+          {e.sectionErreur && <button className="font-medium underline" onClick={() => aller(e.sectionErreur!)}>Y aller</button>}
+        </div>
+      )}
+      {e.lecture && <div className="text-sm text-slate-600">La période est clôturée : vos décisions ne sont plus modifiables.</div>}
+    </div>
+  );
+}
+
+/** Section « Envoi » : état complet, budget détaillé, remise. */
+export function PanneauEnvoi({ aller }: { aller: (s: Section) => void }) {
+  const e = useEditeur();
+  if (!e) return <Chargement />;
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="carte space-y-3">
+        <h2 className="titre-carte !mb-0">Période {e.periode}</h2>
+        <EtatEnregistrement e={e} />
+        {e.prets.map((p, i) => (
+          <Message key={i} type="info">
+            L'animateur vous a accordé un prêt de {fmt.euros(p.montant)} au taux de {fmt.pourcent(p.taux)} sur {p.duree} périodes. Il est déjà inclus dans votre budget de la période.
+          </Message>
+        ))}
+        {e.erreur && (
+          <Message type="erreur">
+            <div className="font-medium">À corriger avant de remettre :</div>
+            <div>{e.erreur.message}</div>
+            {e.sectionErreur && (
+              <button className="mt-1 text-xs font-medium underline" onClick={() => aller(e.sectionErreur!)}>Aller à la section concernée</button>
+            )}
+          </Message>
+        )}
+        {e.soumis ? (
+          <Message type="succes">Décisions remises. Vous pouvez encore les modifier tant que la période est ouverte : il faudra alors les remettre à nouveau.</Message>
+        ) : !e.lecture && (
+          <Note>Le dernier état enregistré est joué à la clôture s'il est valide, même sans être remis. « Remettre » signale à l'enseignant que vous avez terminé.</Note>
+        )}
+        {!e.lecture && (
+          <button className="bouton w-full" disabled={!remettable(e)} onClick={e.remettre}>
+            {e.soumis ? "✓ Remises" : e.remiseEnCours ? "Remise…" : "Remettre les décisions"}
+          </button>
+        )}
+        {e.erreurRemise && <Message type="erreur">{e.erreurRemise}</Message>}
+        {!e.lecture && (
+          <button className="w-full text-xs text-slate-500 hover:underline" onClick={() => {
+            if (confirm("Revenir aux décisions de la période précédente (reconduction) ? Vos saisies de cette période seront perdues.")) e.reconduire();
+          }}>Revenir aux décisions reconduites</button>
+        )}
+      </section>
+      <Budget budget={e.aide.budget} v={e.validation} perime={!!e.erreur} enCours={e.verifEnCours} marques={e.marques} />
+    </div>
   );
 }
 
@@ -249,21 +306,19 @@ function Note({ children }: { children: React.ReactNode }) {
   return <p className="text-xs leading-relaxed text-slate-500">{children}</p>;
 }
 
-function EtatEnregistrement({ etat, message, modifie, version, auteur, repartir }: {
-  etat: string; message: string; modifie: boolean; version: number; auteur: string | null; repartir: () => void;
-}) {
-  if (etat === "conflit") {
+function EtatEnregistrement({ e }: { e: EditeurValeur }) {
+  if (e.etatEnregistrement === "conflit") {
     return (
       <Message type="erreur">
         Un coéquipier a enregistré d'autres décisions entre-temps.{" "}
-        <button className="font-medium underline" onClick={repartir}>Charger sa version</button> (vos dernières saisies seront perdues).
+        <button className="font-medium underline" onClick={e.repartir}>Charger sa version</button> (vos dernières saisies seront perdues).
       </Message>
     );
   }
-  if (etat === "erreur") return <Message type="erreur">Enregistrement impossible : {message}. Nouvel essai à la prochaine saisie.</Message>;
-  const texte = etat === "encours" ? "Enregistrement…" : modifie || etat === "attente" ? "Modifications en cours…"
-    : version === 0 ? "Décisions reconduites de la période précédente." : `Enregistré (version ${version}${auteur ? `, par ${auteur}` : ""}).`;
-  return <div className="text-sm text-slate-600">{texte}</div>;
+  if (e.etatEnregistrement === "erreur") return <span className="text-red-700">Enregistrement impossible : {e.messageEnregistrement}. Nouvel essai à la prochaine saisie.</span>;
+  const texte = e.etatEnregistrement === "encours" ? "Enregistrement…" : e.modifie || e.etatEnregistrement === "attente" ? "Modifications en cours…"
+    : e.version === 0 ? "Décisions reconduites de la période précédente." : `Enregistré (version ${e.version}${e.auteur ? `, par ${e.auteur}` : ""}).`;
+  return <span className="text-sm text-slate-600">{texte}</span>;
 }
 
 const MOTIFS: Record<string, string> = {
